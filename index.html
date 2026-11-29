@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chris Kirby</title>
+<meta name="description" content="Small things made by Chris Kirby.">
+<link rel="icon" href="/icons/typography.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/typography.png">
+<style>
+:root {
+  --ink: #000000;
+  --paper: #ffffff;
+  --font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh; display: flex; flex-direction: column;
+  background: var(--paper); color: var(--ink);
+  font-family: var(--font); font-size: 12px; line-height: 1.4;
+}
+a { color: inherit; }
+header, footer {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 18px 20px; font-size: 10px; letter-spacing: 0.05em;
+}
+header h1 { margin: 0; font-size: 16px; font-weight: normal; letter-spacing: 0; }
+footer a { text-decoration: none; }
+footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* the apps: icon, name, one line about it */
+main {
+  flex: 1; display: grid; grid-template-columns: repeat(auto-fit, 160px);
+  gap: 44px 24px; justify-content: center; align-content: center; padding: 48px 20px;
+}
+.app { display: flex; flex-direction: column; align-items: center; text-align: center; text-decoration: none; }
+.app img {
+  display: block; width: 112px; height: 112px; margin-bottom: 14px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.14)) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.06));
+  transition: transform 160ms ease;
+}
+.app:hover img { transform: translateY(-2px); }
+.app .name { font-size: 12px; }
+.app .desc { margin-top: 4px; font-size: 10px; letter-spacing: 0.05em; }
+.app:hover .name { text-decoration: underline; text-underline-offset: 3px; }
+.app:focus-visible { outline: none; }
+.app:focus-visible img { outline: 1px solid var(--ink); outline-offset: 4px; border-radius: 26px; }
+@media (prefers-reduced-motion: reduce) { .app img { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chris Kirby</h1>
+</header>
+
+<main>
+  <!-- One block per app. To add one: copy a block, then change the link, the icon file, the name and the description.
+       Projects hosted here live in their own folder (e.g. /typography/). Links to other sites get a ↗ after the name. -->
+  <a class="app" href="/typography/">
+    <img src="/icons/typography.png" alt="">
+    <span class="name">Reductive Structural Typography</span>
+    <span class="desc">Generative map-based typography exploration</span>
+  </a>
+
+  <a class="app" href="https://2pack.app/labs/killersudoku/index.html">
+    <img src="/icons/sudoku.png" alt="">
+    <span class="name">Killer Sudoku Cageulator ↗</span>
+    <span class="desc">Filter killer sudoku cage combinations</span>
+  </a>
+
+  <a class="app" href="https://2pack.app">
+    <img src="/icons/2pack.png" alt="">
+    <span class="name">2Pack ↗</span>
+    <span class="desc">Balance pack weight for hiking duos</span>
+  </a>
+
+  <a class="app" href="https://weaklyshop.app">
+    <img src="/icons/weakly.png" alt="">
+    <span class="name">Weakly Shop ↗</span>
+    <span class="desc">Manage your weekly shopping list in seconds</span>
+  </a>
+</main>
+
+<footer>
+  <span>© Chris Kirby</span>
+  <a href="https://github.com/chrskrby">github</a>
+</footer>
+</body>
+</html>
