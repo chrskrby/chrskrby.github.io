@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>reductive structural typography v32</title>
+<title>reductive structural typography</title>
 <style>
 :root {
   /* One screen: the composition fills the page; one thin row of controls sits at the foot. */
@@ -195,6 +195,7 @@ button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
       <button id="reroll" type="button" title="new random seeds (enter)" aria-label="Reroll">↻</button>
       <button id="save" type="button" title="download svg · drop it back here to reopen">svg</button>
       <button id="save-png" type="button" title="download png · drop it back here to reopen">png</button>
+      <button id="save-link" type="button" title="copy a link that opens this composition as it is">link</button>
       <button id="save-video" type="button" title="download a square video of the animation · one loop" hidden>video</button>
       <button id="open" type="button" title="open a png or svg made here · or drop one anywhere">open</button>
       <input id="file" type="file" accept=".png,.svg,image/png,image/svg+xml" hidden>
@@ -210,7 +211,7 @@ button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
       <h1 id="about-title">reductive structural typography</h1>
       <button id="about-close" type="button" title="close (esc)" aria-label="Close">×</button>
     </header>
-    <p class="ab-credit">Chris Kirby · first made 21 November 2026 · v32</p>
+    <p class="ab-credit">Chris Kirby · first made 21 November 2026 · v33</p>
 
     <h2>what it is</h2>
     <p>What is the least we need to define about a letter for it to remain that letter?</p>
@@ -262,6 +263,7 @@ button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
     <dl>
       <dt>svg</dt><dd>Export the composition as a vector image.</dd>
       <dt>png</dt><dd>Export the composition as a square image.</dd>
+      <dt>link</dt><dd>Copy a link that opens this composition exactly as it is.</dd>
       <dt>open</dt><dd>Return to an exported composition. Choose a png or svg made here, or drop one onto the page.</dd>
     </dl>
     <h3>motion</h3>
@@ -1980,7 +1982,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
      Reading is forgiving, so files survive controls being added or removed: unknown keys are ignored, missing ones
      fall back to the control's default, numbers are clamped to the control's range, values of the wrong type are
      ignored. A higher "recipe" number is still read for whatever it shares with this version. */
-  const TOOL = 'reductive structural typography', VERSION = 'v32', AUTHOR = 'Chris Kirby', SOURCE = '';
+  const TOOL = 'reductive structural typography', VERSION = 'v33', AUTHOR = 'Chris Kirby', SOURCE = 'https://chrskrby.com/typography/';
   const RECIPE_KEY = 'rst-recipe', RECIPE_NS = 'urn:reductive-structural-typography:recipe';
   const SETTINGS = {  // recipe key → [control id, kind]
     weight: ['wmin', 'range'], weightMax: ['wmax', 'range'], weightEven: ['even', 'check'],
@@ -2909,9 +2911,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = API; else 
     e.preventDefault(); dragDepth = 0; $('drop').hidden = true;
     openFile(e.dataTransfer.files[0]);
   });
-  // a recipe in the link (#r=…), for when the tool is hosted; recipeLink() builds one for a future copy-link button
-  const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const recipeLink = () => location.href.split('#')[0] + '#r=' + b64url(utf8(JSON.stringify(makeRecipe())));
+  // a recipe in the link (#r=…). The link button builds one and copies it (v33). Links always point at the site, so one
+  // made in any other copy of the tool (the artifact, a downloaded file) opens there. Bytes go to btoa in chunks: a long
+  // animation's recipe is too many to spread into one call.
+  const b64url = bytes => {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const recipeLink = () => (SOURCE || location.href.split('#')[0]) + '#r=' + b64url(utf8(JSON.stringify(makeRecipe())));
+  $('save-link').addEventListener('click', async () => {
+    const btn = $('save-link'), link = recipeLink();
+    try { await navigator.clipboard.writeText(link); flash(btn, 'copied'); return; } catch (e) {}
+    // copying refused: on the site itself, put the link in the address bar to copy from there
+    if (window.top === window) { try { history.replaceState(null, '', link); flash(btn, 'link in address bar'); return; } catch (e) {} }
+    flash(btn, 'could not copy');
+  });
   function hashRecipe() {
     const m = /^#r=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
     if (!m) return null;
