@@ -1,0 +1,3062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reductive structural typography v32</title>
+<style>
+:root {
+  /* One screen: the composition fills the page; one thin row of controls sits at the foot. */
+  --paper: #ffffff;   /* both colours are set by the colour slider: only these two ever appear */
+  --ink: #000000;
+  --font-ui: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: var(--font-ui); font-size: 12px; line-height: 1.2;
+  display: flex; flex-direction: column;
+}
+#stage { flex: 1; min-height: 0; position: relative; }
+#art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; fill: var(--ink); shape-rendering: geometricPrecision; }
+
+#bar { display: flex; flex-direction: column; gap: 14px; padding: 12px 20px 18px; }
+#controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 26px; }
+#text {
+  width: 100%;
+  font: inherit; font-size: 16px; color: var(--ink);
+  background: transparent; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0;
+  padding: 4px 0 5px; outline: none;
+}
+#text:focus-visible { border-bottom-width: 2px; padding-bottom: 4px; }
+#text::placeholder { color: var(--ink); }
+#text { caret-color: var(--ink); }
+::selection { background: var(--ink); color: var(--paper); }
+
+.ctl { display: flex; flex-direction: column; gap: 7px; width: 108px; }
+.ctl > label, .ctl > span, .lab { font-size: 10px; letter-spacing: 0.05em; }
+.lab { display: flex; justify-content: space-between; align-items: center; }
+.tog { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.tog input { -webkit-appearance: none; appearance: none; width: 9px; height: 9px; margin: 0; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); cursor: pointer; }
+.tog input:checked { background: var(--ink); }
+.tog input:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.dual.even input + input { display: none; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 13px; margin: 0; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 1px; background: var(--ink); }
+input[type=range]::-moz-range-track { height: 1px; background: var(--ink); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; margin-top: -4px; background: var(--ink); border: 0; border-radius: 0; }
+input[type=range]::-moz-range-thumb { width: 9px; height: 9px; background: var(--ink); border: 0; border-radius: 0; }
+input[type=range]:focus { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { outline: 1px solid var(--ink); outline-offset: 2px; }
+input[type=range]:focus-visible::-moz-range-thumb { outline: 1px solid var(--ink); outline-offset: 2px; }
+
+.dual { position: relative; height: 13px; }
+.dual input { position: absolute; inset: 0; pointer-events: none; }
+.dual input + input::-webkit-slider-runnable-track { background: transparent; }
+.dual input + input::-moz-range-track { background: transparent; }
+.dual input::-webkit-slider-thumb { pointer-events: auto; }
+.dual input::-moz-range-thumb { pointer-events: auto; }
+
+/* off: a control that can't change anything right now. Still only the two colours: dotted track, hollow thumb. */
+input[type=range]:disabled { cursor: default; pointer-events: none; }
+input[type=range]:disabled::-webkit-slider-runnable-track { background: repeating-linear-gradient(to right, var(--ink) 0 1px, transparent 1px 4px); }
+input[type=range]:disabled::-moz-range-track { background: repeating-linear-gradient(to right, var(--ink) 0 1px, transparent 1px 4px); }
+.dual input + input:disabled::-webkit-slider-runnable-track { background: transparent; }
+.dual input + input:disabled::-moz-range-track { background: transparent; }
+input[type=range]:disabled::-webkit-slider-thumb { background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink); pointer-events: none; }
+input[type=range]:disabled::-moz-range-thumb { background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink); pointer-events: none; }
+.tog:has(input:disabled) { cursor: default; pointer-events: none; }
+.tog input:disabled { border-style: dotted; }
+
+.acts { display: flex; gap: 18px; align-items: flex-end; }
+#controls > .acts { flex: 1 0 100%; }
+#open { margin-left: auto; }
+
+/* touch screens: every action gets a finger-sized target (about 44px) without looking any bigger. The extra area is
+   invisible, reaching halfway into the gaps beside it, so neighbours never overlap; the row sits a little lower so the
+   targets don't reach the slider above. ↻ is a size up: an icon reads smaller than a word at the same size. */
+@media (pointer: coarse) {
+  .acts button { position: relative; }
+  .acts button::after { content: ''; position: absolute; inset: -15px -9px; }
+  #controls > .acts { margin-top: 12px; }
+  #reroll { font-size: 19px; line-height: 13px; min-width: 26px; }
+  #tl .key::after { content: ''; position: absolute; inset: -16px -6px; }
+}
+#loop-tog { font-size: 10px; letter-spacing: 0.05em; padding-bottom: 4px; }
+button {
+  font: inherit; font-size: 13px; color: var(--ink); background: none;
+  border: 0; padding: 2px 0; cursor: pointer; min-width: 2ch;
+}
+button:hover { text-decoration: underline; text-underline-offset: 3px; }
+button:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+#save[hidden], [hidden] { display: none !important; }
+#acts-motion[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+
+/* motion: one extra row, opened from the motion button. A line for the whole video, keyframes as squares on it. */
+#motion { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 26px; }
+#tl { position: relative; flex: 1 1 260px; min-width: 160px; height: 13px; touch-action: none; }
+#tl::before { content: ''; position: absolute; left: 4.5px; right: 4.5px; top: 6px; height: 1px; background: var(--ink); }
+#tl .key { position: absolute; top: 2px; width: 9px; height: 9px; min-width: 0; padding: 0; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); cursor: grab; }
+#tl .key:hover { text-decoration: none; }
+#tl .key.first { cursor: pointer; }
+#tl .key.on { background: var(--ink); }
+#tl .key:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+#tl .key.ghost { border-style: dotted; pointer-events: none; }
+#tl.dragging .key { cursor: grabbing; }
+#head { position: absolute; top: 0; width: 1px; height: 13px; margin-left: 4px; background: var(--ink); pointer-events: none; }
+#motion .ctl { width: 108px; }
+
+/* about: an overlay in the same two colours and type */
+#about { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--paper); color: var(--ink); }
+#about[hidden] { display: none; }
+.ab { max-width: 760px; margin: 0 auto; padding: 0 20px 72px; font-size: 12px; line-height: 1.55; }
+.ab-head { position: sticky; top: 0; z-index: 1; background: var(--paper); display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 18px 0 6px; border-bottom: 1px solid var(--ink); }
+.ab h1 { font-size: 16px; font-weight: normal; margin: 0; }
+#about-close { font-size: 20px; line-height: 1; padding: 0 2px; }
+.ab-credit { font-size: 10px; letter-spacing: 0.05em; margin: 8px 0 0; }
+.ab h2 { font-size: 10px; font-weight: normal; letter-spacing: 0.05em; margin: 44px 0 12px; padding-top: 8px; border-top: 1px solid var(--ink); }
+.ab h3 { font-size: 10px; font-weight: normal; letter-spacing: 0.05em; margin: 18px 0 6px; }
+.ab p { margin: 0 0 10px; max-width: 64ch; }
+.ab dl { display: grid; grid-template-columns: 10ch 1fr; gap: 6px 16px; margin: 14px 0; max-width: 72ch; }
+.ab dt { white-space: pre; }
+.ab dd { margin: 0; }
+.ab ol { margin: 0; padding-left: 3.5ch; max-width: 64ch; }
+.ab li { margin: 0 0 6px; }
+.ab-grid { display: grid; gap: 20px 14px; margin: 18px 0 12px; }
+.ab-as { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.ab-as svg { display: block; width: 100%; height: auto; aspect-ratio: 1; fill: var(--ink); }
+.ab-maps { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); align-items: end; gap: 26px 14px; }
+.ab-maps figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.ab-maps svg { display: block; fill: var(--ink); }
+.ab-maps figcaption { font-size: 10px; letter-spacing: 0.05em; }
+
+/* a short status line over the bottom of the canvas */
+#note { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 10px; letter-spacing: 0.05em; pointer-events: none; }
+#note:empty { display: none; }
+/* dragging a file over the page */
+#drop { position: fixed; inset: 0; z-index: 20; background: var(--paper); padding: 14px; pointer-events: none; }
+#drop[hidden] { display: none; }
+#drop div { height: 100%; border: 1px dashed var(--ink); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+
+@media (max-width: 560px) {
+  #bar { padding: 12px 16px 16px; }
+  #controls { gap: 14px 18px; }
+  .ctl { width: calc(50% - 9px); }
+  #tl { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="Composition">
+  <svg id="art" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stylised text"></svg>
+  <div id="note" role="status" aria-live="polite"></div>
+</main>
+<div id="bar">
+  <div id="motion" hidden>
+    <div id="tl" role="group" aria-label="Keyframes"><div id="head" hidden></div></div>
+    <div class="acts">
+      <button id="kadd" type="button" title="copy the selected keyframe, halfway to the next" aria-label="Add keyframe">+</button>
+      <button id="kdel" type="button" title="delete the selected keyframe" aria-label="Delete keyframe">−</button>
+      <button id="play" type="button" title="play the animation">play</button>
+      <label class="tog" id="loop-tog" title="travel from the last keyframe back to the first, so the video loops"><input type="checkbox" id="loop" checked>loop</label>
+    </div>
+    <div class="ctl" id="length-ctl">
+      <div class="lab"><label for="length">length</label><span id="length-val">6 s</span></div>
+      <input id="length" type="range" min="0" max="1000" value="527" title="length of the whole video · 1 s · 30 s">
+    </div>
+  </div>
+  <input id="text" type="text" value="reductive/structural/typography" placeholder="type" title="type a word or phrase · a space or two spaces split words · / or // start a new line · enter rerolls" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Text">
+  <div id="controls">
+    <div class="ctl" id="weight-ctl">
+      <div class="lab"><span id="weight-label">weight</span><label class="tog" title="one thickness for every stroke"><input type="checkbox" id="even" checked>even</label></div>
+      <div class="dual even" id="dual" role="group" aria-labelledby="weight-label">
+        <input id="wmin" type="range" min="0" max="1000" value="258" title="thinnest stroke" aria-label="Thinnest stroke">
+        <input id="wmax" type="range" min="0" max="1000" value="300" title="thickest stroke" aria-label="Thickest stroke">
+      </div>
+    </div>
+    <div class="ctl" id="stress-ctl"><label for="stress">stress</label><input id="stress" type="range" min="-1000" max="1000" value="0"></div>
+    <div class="ctl" id="corners-ctl"><label for="corners">corners</label><input id="corners" type="range" min="0" max="1000" value="1000"></div>
+    <div class="ctl" id="radius-ctl">
+      <div class="lab"><span id="radius-label">radius</span><label class="tog" title="one radius for every rounded corner"><input type="checkbox" id="reven" checked>even</label></div>
+      <div class="dual even" id="rdual" role="group" aria-labelledby="radius-label">
+        <input id="rmin" type="range" min="0" max="1000" value="288" title="smallest radius" aria-label="Smallest radius">
+        <input id="rmax" type="range" min="0" max="1000" value="490" title="largest radius" aria-label="Largest radius">
+      </div>
+    </div>
+    <div class="ctl" id="stretch-ctl"><label for="stretch">stretch</label><input id="stretch" type="range" min="0" max="1000" value="800"></div>
+    <div class="ctl" id="density-ctl"><label for="density">density</label><input id="density" type="range" min="0" max="1000" value="900"></div>
+    <div class="ctl" id="shape-ctl"><label for="shape">shape</label><input id="shape" type="range" min="0" max="1000" value="659"></div>
+    <div class="ctl" id="grain-ctl"><label for="grain">grain</label><input id="grain" type="range" min="1" max="6" step="1" value="5"></div>
+    <div class="ctl" id="colour-ctl"><label for="colour">colour</label><input id="colour" type="range" min="0" max="1000" value="0"></div>
+    <div class="acts">
+      <button id="reroll" type="button" title="new random seeds (enter)" aria-label="Reroll">↻</button>
+      <button id="save" type="button" title="download svg · drop it back here to reopen">svg</button>
+      <button id="save-png" type="button" title="download png · drop it back here to reopen">png</button>
+      <button id="save-video" type="button" title="download a square video of the animation · one loop" hidden>video</button>
+      <button id="open" type="button" title="open a png or svg made here · or drop one anywhere">open</button>
+      <input id="file" type="file" accept=".png,.svg,image/png,image/svg+xml" hidden>
+      <button id="acts-motion" type="button" title="animate between keyframes" aria-pressed="false">motion</button>
+      <button id="about-btn" type="button" title="what this is, how to use it, and the rules">about</button>
+    </div>
+  </div>
+</div>
+
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
+  <div class="ab">
+    <header class="ab-head">
+      <h1 id="about-title">reductive structural typography</h1>
+      <button id="about-close" type="button" title="close (esc)" aria-label="Close">×</button>
+    </header>
+    <p class="ab-credit">Chris Kirby · first made 21 November 2026 · v32</p>
+
+    <h2>what it is</h2>
+    <p>What is the least we need to define about a letter for it to remain that letter?</p>
+    <p>Reductive structural typography explores this question by reducing each character to a map of its essential strokes and the relationships between them. The map defines the character, but not its dimensions. Lengths, proportions, weights and curvature are free to vary within the constraints of the structure.</p>
+    <p>Rather than designing a fixed set of letterforms, we define the conditions under which letterforms can exist.</p>
+    <p>This freedom extends to the composition itself. Without fixed widths, heights or baselines, letters can grow, contract, interleave and nest within one another. A piece of text becomes a spatial composition in which the form of each letter can respond to the space around it.</p>
+
+    <h2>what is an “a”?</h2>
+    <p>Each of these is an interpretation of the same map: a top bar with a free end, a vertical stem on the right and a closed bowl below.</p>
+    <p>The dimensions of every element can change, but the structural relationships between them remain intact.</p>
+    <p>None is the definitive form of an a. All are valid expressions of the same structure.</p>
+    <div id="ab-as" class="ab-grid ab-as"></div>
+    <button id="ab-more" type="button" title="more a’s">↻</button>
+
+    <h2>the maps</h2>
+    <p>These are the primitives of the system. Each defines the minimum structural requirements of a character, shown here at default proportions.</p>
+    <p>Some characters have more than one valid map. Others share a map entirely: o and 0, i and 1, s and 5. Without conventional typographic distinctions such as height and proportion, their interpretation depends on context.</p>
+    <div id="ab-maps" class="ab-grid ab-maps"></div>
+
+    <h2>the rules</h2>
+    <h3>structure</h3>
+    <ol>
+      <li>A character is defined by its strokes, their orientation and the relationships between them.</li>
+      <li>No required stroke may disappear, and no connection, intersection or opening may be lost or introduced.</li>
+      <li>Strokes follow an orthogonal grid, with two exceptions: v and x.</li>
+    </ol>
+    <h3>form</h3>
+    <ol start="4">
+      <li>Length, proportion, weight and corner curvature may vary wherever the structure permits. There is no fixed character width, height, baseline or x-height.</li>
+    </ol>
+    <h3>composition</h3>
+    <ol start="5">
+      <li>Letters retain their reading order but need not sit beside one another. A letter may occupy the open or enclosed space of a preceding letter.</li>
+      <li>Letters may touch but never cross or overlap.</li>
+      <li>At higher densities, letters extend and expand to occupy available space, allowing the composition to approach a continuous structure without sacrificing the integrity of its constituent characters.</li>
+    </ol>
+
+    <h2>using it</h2>
+    <p>Enter text and explore how it occupies space. Spaces and slashes control the relationship between characters, words and lines without introducing visible elements of their own.</p>
+    <dl class="ab-keys">
+      <dt>ab</dt><dd>letters may nest within one another.</dd>
+      <dt>a b</dt><dd>words may interleave but not nest.</dd>
+      <dt>a  b</dt><dd>words remain spatially separate.</dd>
+      <dt>a/b</dt><dd>lines may interleave.</dd>
+      <dt>a//b</dt><dd>lines remain spatially separate.</dd>
+      <dt>enter / ↻</dt><dd>explore another configuration.</dd>
+    </dl>
+    <p>Only letters and digits are drawn. Other characters are treated as spaces. Lines do not wrap automatically.</p>
+    <dl>
+      <dt>svg</dt><dd>Export the composition as a vector image.</dd>
+      <dt>png</dt><dd>Export the composition as a square image.</dd>
+      <dt>open</dt><dd>Return to an exported composition. Choose a png or svg made here, or drop one onto the page.</dd>
+    </dl>
+    <h3>motion</h3>
+    <p>Animate between compositions. Each keyframe holds its own text and settings, and the letters transform from one to the next.</p>
+    <dl>
+      <dt>+</dt><dd>Copy the selected keyframe. Change anything and the letters travel between the two.</dd>
+      <dt>−</dt><dd>Delete the selected keyframe.</dd>
+      <dt>drag</dt><dd>Move a keyframe in time. Two identical keyframes in a row hold still.</dd>
+      <dt>loop</dt><dd>Travel from the last keyframe back to the first, so the video loops seamlessly.</dd>
+      <dt>length</dt><dd>The length of the whole video.</dd>
+      <dt>video</dt><dd>Export the animation as a square video.</dd>
+    </dl>
+
+    <h2>parameters</h2>
+    <dl>
+      <dt>weight</dt><dd>The range of stroke thicknesses. Enable even for uniform weight.</dd>
+      <dt>stress</dt><dd>The distribution of weight between horizontal and vertical strokes.</dd>
+      <dt>corners</dt><dd>The proportion of eligible corners that are rounded.</dd>
+      <dt>radius</dt><dd>The degree of corner rounding.</dd>
+      <dt>stretch</dt><dd>The freedom of letterforms to depart from their default proportions.</dd>
+      <dt>density</dt><dd>The amount of space between letters, from open compositions to touching forms.</dd>
+      <dt>shape</dt><dd>The proportions of the composition, from tall through square to long. The composition always fills them.</dd>
+      <dt>grain</dt><dd>The resolution of the underlying grid, determining the precision with which forms can be fitted together.</dd>
+      <dt>colour</dt><dd>The relationship between ink and paper, from black on white through colour to white on black.</dd>
+    </dl>
+  </div>
+</div>
+
+<div id="drop" hidden><div>drop to open</div></div>
+
+<script id="engine-js">
+/* Reductive structural typography — engine v21 (pure, no DOM). Rules: RULES.md v0.32
+   Units: a "square" is the letter grid; the lattice is finer, S steps per square (grain).
+   All geometry here is in lattice steps. */
+(function (root) {
+'use strict';
+
+/* ---------------- random ---------------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash32(a, b) {
+  let h = (a ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ ((b + 0x7f4a7c15) >>> 0), 0x85ebca6b) >>> 0;
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h ^= h >>> 16;
+  return h >>> 0;
+}
+const u01 = h => h / 4294967296;
+function gauss(r) { const u = Math.max(1e-12, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+/* ---------------- maps ---------------- */
+const MAPS = {};
+function parseVars(s, key) {
+  const out = [], seen = new Set();
+  for (const tok of s.trim().split(/\s+/)) {
+    const m = tok.match(/^(\w+)=(?:(\w+)([+-])(\d+)|0)$/);
+    if (!m) throw new Error('bad var ' + tok + ' in ' + key);
+    if (m[2] && !seen.has(m[2])) throw new Error('parent first: ' + tok + ' in ' + key);
+    out.push(m[2] ? { name: m[1], parent: m[2], dir: m[3] === '+' ? 1 : -1, gap: +m[4] } : { name: m[1], parent: null });
+    seen.add(m[1]);
+  }
+  return out;
+}
+function def(key, xs, ys, segs, counters, opts) {
+  const m = { key, xv: parseVars(xs, key), yv: parseVars(ys, key), segs: [], counters: [], diag: false };
+  for (const part of segs.split(';')) {
+    const t = part.trim().split(/\s+/);
+    if (t[0] === 'D') { m.segs.push({ o: 'D', x1: t[1], y1: t[2], x2: t[3], y2: t[4] }); m.diag = true; }
+    else m.segs.push({ o: t[0], at: t[1], from: t[2], to: t[3] });
+  }
+  if (counters) for (const part of counters.split(';')) m.counters.push(part.trim().split(/\s+/));
+  if (opts && opts.sym) m.sym = opts.sym;
+  // free ends: a variable used exactly once, as the end of a segment (not as a rail)
+  const uses = {};
+  for (const sg of m.segs) {
+    if (sg.o === 'D') continue;
+    for (const [v, role] of [[sg.at, 'rail'], [sg.from, 'end'], [sg.to, 'end']]) (uses[v] = uses[v] || []).push(role);
+  }
+  m.free = [];
+  m.segs.forEach((sg, si) => {
+    if (sg.o === 'D') return;
+    for (const [v, other] of [[sg.from, sg.to], [sg.to, sg.from]]) {
+      if (uses[v].length === 1 && uses[v][0] === 'end') m.free.push({ v, other, axis: sg.o === 'H' ? 'X' : 'Y' });
+    }
+  });
+  MAPS[key] = m;
+}
+def('a', 'L=0 R=L+1 t=R-1', 'T=0 M=T+1 B=M+1', 'H T t R; V R T B; H M L R; V L M B; H B L R', 'L R M B');
+def('A', 'L=0 R=L+1', 'T=0 M=T+1 a=M+1 b=M+1', 'H T L R; V L T a; V R T b; H M L R', 'L R T M');
+def('b', 'L=0 R=L+1', 'T=0 M=T+1 B=M+1', 'V L T B; H M L R; V R M B; H B L R', 'L R M B');
+def('8', 'L=0 R=L+1', 'T=0 M=T+1 B=M+1', 'H T L R; V L T B; V R T B; H M L R; H B L R', 'L R T M; L R M B');
+def('c', 'L=0 a=L+1 b=L+1', 'T=0 B=T+2', 'V L T B; H T L a; H B L b');
+// C: alternate c, the G flipped top to bottom: a full top bar with a partial descender from its right end
+def('C', 'L=0 R=L+1 a=L+1', 'T=0 B=T+2 m=T+1', 'H T L R; V L T B; H B L a; V R T m');
+def('d', 'L=0 R=L+1', 'T=0 M=T+1 B=M+1', 'V R T B; H M L R; V L M B; H B L R', 'L R M B');
+def('e', 'L=0 R=L+1 f=L+1', 'T=0 M=T+1 B=M+1', 'H T L R; V R T M; H M L R; V L T B; H B L f', 'L R T M');
+def('E', 'L=0 a=L+1 m=L+1 f=L+1', 'T=0 M=T+1 B=M+1', 'V L T B; H T L a; H M L m; H B L f');
+def('f', 'L=0 a=L+1 m=L+1', 'T=0 M=T+1 b=M+1', 'V L T b; H T L a; H M L m');
+def('g', 'L=0 R=L+1 f=R-1', 'T=0 M=T+1 B=M+1', 'H T L R; V L T M; V R T B; H M L R; H B f R', 'L R T M');
+def('G', 'L=0 R=L+1 a=L+1', 'T=0 B=T+2 m=B-1', 'H T L a; V L T B; H B L R; V R m B');
+def('h', 'L=0 R=L+1', 'T=0 M=T+1 b=M+1 l=M+1', 'V L T b; H M L R; V R M l');
+def('H', 'L=0 R=L+1', 'M=0 a=M-1 b=M+1 c=M-1 d=M+1', 'V L a b; V R c d; H M L R');
+def('i', 'C=0', 'T=0 B=T+2', 'V C T B');
+def('I', 'C=0 a=C-1 b=C+1 c=C-1 d=C+1', 'T=0 B=T+2', 'H T a b; V C T B; H B c d');
+def('j', 'R=0 l=R-1', 'T=0 B=T+2', 'V R T B; H B l R');
+def('k', 'L=0 C=L+1 R=C+1', 'M=0 a=M-1 b=M+1 c=M-1 d=M+1', 'V L a b; V C c M; H M L R; V R M d');
+def('l', 'L=0 r=L+1', 't=0 B=t+2', 'V L t B; H B L r');
+def('m', 'L=0 C=L+1 R=C+1', 'T=0 a=T+2 b=T+2 c=T+2', 'H T L R; V L T a; V C T b; V R T c');
+def('n', 'L=0 R=L+1', 'T=0 a=T+2 b=T+2', 'H T L R; V L T a; V R T b');
+def('N', 'L=0 C=L+1 R=C+1', 'T=0 B=T+2 a=T+2 c=B-2', 'V L T a; H T L C; V C T B; H B C R; V R c B');
+def('o', 'L=0 R=L+1', 'T=0 B=T+2', 'H T L R; V L T B; V R T B; H B L R', 'L R T B');
+def('p', 'L=0 R=L+1', 'T=0 M=T+1 b=M+1', 'H T L R; V L T b; V R T M; H M L R', 'L R T M');
+def('q', 'L=0 R=L+1', 'T=0 M=T+1 b=M+1', 'H T L R; V L T M; V R T b; H M L R', 'L R T M');
+def('r', 'L=0 a=L+1', 'T=0 b=T+2', 'V L T b; H T L a');
+def('R', 'L=0 C=L+1 R=C+1', 'T=0 M=T+1 b=M+1 d=M+1', 'V L T b; H T L C; V C T M; H M L R; V R M d', 'L C T M');
+def('s', 'L=0 R=L+1 a=L+1 f=R-1', 'T=0 M=T+1 B=M+1', 'H T L a; V L T M; H M L R; V R M B; H B f R');
+def('t', 'C=0 a=C-1 b=C+1', 'T=0 d=T+2', 'H T a b; V C T d');
+def('+', 'C=0 a=C-1 b=C+1', 'M=0 u=M-1 d=M+1', 'H M a b; V C u d');
+def('u', 'L=0 R=L+1', 'B=0 a=B-2 b=B-2', 'V L a B; V R b B; H B L R');
+def('v', 'L=0 C=L+1 R=C+1', 'T=0 B=T+1', 'D L T C B; D R T C B', '', { sym: ['L', 'C', 'R'] });
+def('w', 'L=0 C=L+1 R=C+1', 'B=0 a=B-2 b=B-2 c=B-2', 'V L a B; V C b B; V R c B; H B L R');
+def('x', 'L=0 R=L+2', 'T=0 B=T+2', 'D L T R B; D R T L B');
+def('y', 'L=0 R=L+1 f=R-1', 'M=0 a=M-1 b=M-1 B=M+1', 'V L a M; H M L R; V R b B; H B f R');
+def('Y', 'L=0 C=L+1 R=C+1', 'M=0 a=M-1 b=M-1 d=M+1', 'V L a M; V R b M; H M L R; V C M d');
+def('z', 'L=0 R=L+1 a=R-1 f=L+1', 'T=0 M=T+1 B=M+1', 'H T a R; V R T M; H M L R; V L M B; H B L f');
+def('3', 'R=0 a=R-1 m=R-1 f=R-1', 'T=0 M=T+1 B=M+1', 'H T a R; V R T B; H M m R; H B f R');
+def('4', 'L=0 R=L+1', 'M=0 a=M-1 b=M-1 d=M+1', 'V L a M; H M L R; V R b d');
+def('6', 'L=0 R=L+1 a=L+1', 'T=0 M=T+1 B=M+1', 'H T L a; V L T B; H M L R; V R M B; H B L R', 'L R M B');
+def('7', 'R=0 a=R-1', 'T=0 b=T+2', 'H T a R; V R T b');
+
+const CHARS = {
+  a: ['a', 'A'], b: ['b', '8'], c: ['c', 'C'], d: ['d'], e: ['e', 'E'], f: ['f'], g: ['g', 'G'], h: ['h', 'H'],
+  i: ['i', 'I'], j: ['j'], k: ['k'], l: ['l'], m: ['m'], n: ['n', 'N'], o: ['o'], p: ['p'], q: ['q'],
+  r: ['r', 'R'], s: ['s'], t: ['t', '+'], u: ['u'], v: ['v', 'u'], w: ['w'], x: ['x'], y: ['y', 'Y'], z: ['z'],
+  0: ['o'], 1: ['i'], 2: ['z'], 3: ['3'], 4: ['4'], 5: ['s'], 6: ['6'], 7: ['7'], 8: ['8'], 9: ['g', 'q'],
+};
+
+/* ---------------- glyph geometry ---------------- */
+function assign(vars, rng, sig, scale, zero, unit, cap) {
+  const out = {};
+  for (const v of vars) {
+    if (!v.parent) { out[v.name] = 0; continue; }
+    const n = gauss(rng); // always drawn, so slider changes keep the same randomness
+    let g = zero ? v.gap * unit : Math.round(v.gap * scale * Math.exp(sig * n));
+    g = Math.max(1, Math.min(cap, g));
+    out[v.name] = out[v.parent] + v.dir * g;
+  }
+  return out;
+}
+function contacts(segs) {
+  const list = [];
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    const s = segs[i], o = segs[j];
+    if (s.o === o.o) {
+      if (s.r === o.r && s.a <= o.b && o.a <= s.b) list.push({ i, j, ti: 'x', tj: 'x' });
+      continue;
+    }
+    if (o.r >= s.a && o.r <= s.b && s.r >= o.a && s.r <= o.b) {
+      const ti = (o.r === s.a) ? 's' : (o.r === s.b) ? 'e' : 'm';
+      const tj = (s.r === o.a) ? 's' : (s.r === o.b) ? 'e' : 'm';
+      list.push({ i, j, ti, tj });
+    }
+  }
+  return list;
+}
+const sigOf = list => list.map(c => c.i + '.' + c.j + (c.ti === 'm' ? 'm' : 'e') + (c.tj === 'm' ? 'm' : 'e')).join(',');
+function buildStraight(map, X, Y) {
+  return map.segs.map(s => {
+    if (s.o === 'H') { const a = X[s.from], b = X[s.to]; return { o: 'H', r: Y[s.at], a: Math.min(a, b), b: Math.max(a, b) }; }
+    const a = Y[s.from], b = Y[s.to]; return { o: 'V', r: X[s.at], a: Math.min(a, b), b: Math.max(a, b) };
+  });
+}
+const templateSig = {};
+function getTemplateSig(map) {
+  if (templateSig[map.key] === undefined) {
+    const X = assign(map.xv, () => 0.5, 0, 1, true, 1, 99), Y = assign(map.yv, () => 0.5, 0, 1, true, 1, 99);
+    templateSig[map.key] = sigOf(contacts(buildStraight(map, X, Y)));
+  }
+  return templateSig[map.key];
+}
+function orderOK(map, X, Y) {
+  for (const v of map.xv) if (v.parent && (X[v.name] - X[v.parent]) * v.dir < 1) return false;
+  for (const v of map.yv) if (v.parent && (Y[v.name] - Y[v.parent]) * v.dir < 1) return false;
+  return true;
+}
+// Build a glyph from rail values (any origin). Returns null if the map's order or joins are broken.
+function buildGeom(mapKey, Xin, Yin, isAlt) {
+  const map = MAPS[mapKey];
+  const X = Object.assign({}, Xin), Y = Object.assign({}, Yin);
+  if (map.sym) X[map.sym[2]] = 2 * X[map.sym[1]] - X[map.sym[0]];
+  if (!orderOK(map, X, Y)) return null;
+  let mx = Infinity, my = Infinity;
+  for (const k in X) mx = Math.min(mx, X[k]);
+  for (const k in Y) my = Math.min(my, Y[k]);
+  for (const k in X) X[k] -= mx;
+  for (const k in Y) Y[k] -= my;
+  let g;
+  if (map.diag) g = finishDiag(map, X, Y, isAlt);
+  else {
+    const segs = buildStraight(map, X, Y), con = contacts(segs);
+    if (sigOf(con) !== getTemplateSig(map)) return null;
+    g = finishStraight(map, X, Y, segs, con, isAlt);
+  }
+  g.X = X; g.Y = Y; g.ox = mx; g.oy = my;
+  return g;
+}
+function instantiate(mapKey, rng, stretch, S, isAlt) {
+  const map = MAPS[mapKey];
+  const sig = stretch * 1.3, sigA = stretch * 1.0, sigS = stretch * 0.5, cap = 12 * S;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const nS = gauss(rng), nX = gauss(rng), nY = gauss(rng);
+    const zero = stretch <= 0 || attempt === 7;
+    const ax = Math.exp(sigA * nX + sigS * nS), ay = Math.exp(sigA * nY + sigS * nS);
+    const X = assign(map.xv, rng, sig, S * ax, zero, S, cap), Y = assign(map.yv, rng, sig, S * ay, zero, S, cap);
+    const g = buildGeom(mapKey, X, Y, isAlt);
+    if (g) return g;
+  }
+  return null;
+}
+function finishStraight(map, X, Y, segs, con, isAlt) {
+  let w = 0, h = 0;
+  for (const s of segs) { if (s.o === 'H') { w = Math.max(w, s.b); h = Math.max(h, s.r); } else { w = Math.max(w, s.r); h = Math.max(h, s.b); } }
+  const counters = map.counters.map(c => [X[c[0]], X[c[1]], Y[c[2]], Y[c[3]]]);
+  segs.forEach(s => { s.joins = new Set(); s.js = -1; s.je = -1; });
+  for (const c of con) {
+    const s = segs[c.i], o = segs[c.j];
+    s.joins.add(c.j); o.joins.add(c.i);
+    if (c.ti === 's') s.js = c.j; else if (c.ti === 'e') s.je = c.j;
+    if (c.tj === 's') o.js = c.i; else if (c.tj === 'e') o.je = c.i;
+  }
+  // growth direction (rule 9): toward the rest of the glyph; if both sides, into a single closed counter
+  segs.forEach((s, i) => {
+    let neg = false, pos = false;
+    for (let j = 0; j < segs.length; j++) {
+      if (j === i) continue;
+      const o = segs[j];
+      if (o.o === s.o) {
+        if (o.a <= s.b && o.b >= s.a) { if (o.r < s.r) neg = true; else if (o.r > s.r) pos = true; }
+      } else if (o.r >= s.a && o.r <= s.b) {
+        if (o.a < s.r) neg = true;
+        if (o.b > s.r) pos = true;
+      }
+    }
+    let dir = 0;
+    if (neg && !pos) dir = -1; else if (pos && !neg) dir = 1;
+    else if (neg && pos) {
+      let cn = false, cp = false;
+      for (const c of counters) {
+        const [x0, x1, y0, y1] = c;
+        if (s.o === 'V') { const ov = Math.min(s.b, y1) - Math.max(s.a, y0) > 0; if (ov && x1 === s.r) cn = true; if (ov && x0 === s.r) cp = true; }
+        else { const ov = Math.min(s.b, x1) - Math.max(s.a, x0) > 0; if (ov && y1 === s.r) cn = true; if (ov && y0 === s.r) cp = true; }
+      }
+      if (cn && !cp) dir = -1; else if (cp && !cn) dir = 1;
+    }
+    s.dir = dir;
+  });
+  const pm = new Map();
+  for (const s of segs) {
+    for (let v = s.a; v <= s.b; v++) {
+      const x = s.o === 'V' ? s.r : v, y = s.o === 'V' ? v : s.r;
+      const key = x * 65536 + y, f = (v === s.a || v === s.b) ? 1 : 2;
+      pm.set(key, Math.max(pm.get(key) || 0, f));
+    }
+  }
+  const pts = [];
+  let cx = 0, cy = 0, ax = Infinity, ay = Infinity;
+  for (const [key, f] of pm) {
+    const x = Math.floor(key / 65536), y = key - x * 65536;
+    pts.push(x, y, f); cx += x; cy += y;
+    if (y < ay || (y === ay && x < ax)) { ay = y; ax = x; }
+  }
+  const n = pts.length / 3;
+  const key = map.key + ':' + segs.map(s => s.o + s.r + '.' + s.a + '.' + s.b).join('|');
+  // L-corners: two perpendicular strokes meeting end to end (the only corners that can be rounded)
+  const corners = [];
+  for (const c of con) {
+    if (c.ti === 'm' || c.tj === 'm' || c.ti === 'x' || segs[c.i].o === segs[c.j].o) continue;
+    corners.push(segs[c.i].o === 'V' ? { v: c.i, h: c.j } : { v: c.j, h: c.i });
+  }
+  return { mapKey: map.key, alt: !!isAlt, diag: false, segs, counters, corners, pts, ink: n, w, h, anchor: [ax, ay], cx: cx / n, cy: cy / n, key };
+}
+function finishDiag(map, X, Y, isAlt) {
+  let w = 0, h = 0;
+  for (const k in X) w = Math.max(w, X[k]);
+  for (const k in Y) h = Math.max(h, Y[k]);
+  const lines = map.segs.map(s => ({ x1: X[s.x1], y1: Y[s.y1], x2: X[s.x2], y2: Y[s.y2] }));
+  const pts = [];
+  for (let x = 0; x <= w; x++) for (let y = 0; y <= h; y++) pts.push(x, y, 3);
+  const key = map.key + ':' + lines.map(l => [l.x1, l.y1, l.x2, l.y2].join('.')).join('|');
+  return { mapKey: map.key, alt: !!isAlt, diag: true, lines, segs: [], counters: [], pts, ink: (w + 1) * (h + 1) * 0.6, w, h, anchor: [0, 0], cx: w / 2, cy: h / 2, key };
+}
+
+/* ---------------- grids ---------------- */
+function chebyshev(ink, W, H, buf) {
+  const N = W * H, d = buf ? buf.subarray(0, N) : new Uint16Array(N);
+  for (let i = 0; i < N; i++) d[i] = ink[i] ? 0 : 65535;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; let v = d[i]; if (v === 0) continue;
+    if (x > 0 && d[i - 1] + 1 < v) v = d[i - 1] + 1;
+    if (y > 0) { const j = i - W; if (d[j] + 1 < v) v = d[j] + 1; if (x > 0 && d[j - 1] + 1 < v) v = d[j - 1] + 1; if (x < W - 1 && d[j + 1] + 1 < v) v = d[j + 1] + 1; }
+    d[i] = v;
+  }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+    const i = y * W + x; let v = d[i]; if (v === 0) continue;
+    if (x < W - 1 && d[i + 1] + 1 < v) v = d[i + 1] + 1;
+    if (y < H - 1) { const j = i + W; if (d[j] + 1 < v) v = d[j] + 1; if (x > 0 && d[j - 1] + 1 < v) v = d[j - 1] + 1; if (x < W - 1 && d[j + 1] + 1 < v) v = d[j + 1] + 1; }
+    d[i] = v;
+  }
+  return d;
+}
+function satLE(W, H, arr, lim, S) {
+  const w1 = W + 1;
+  for (let x = 0; x <= W; x++) S[x] = 0;
+  for (let y = 0; y < H; y++) {
+    let row = 0; S[(y + 1) * w1] = 0;
+    for (let x = 0; x < W; x++) { if (arr[y * W + x] <= lim) row++; S[(y + 1) * w1 + x + 1] = S[y * w1 + x + 1] + row; }
+  }
+  return S;
+}
+function satNZ(W, H, arr, S) {
+  const w1 = W + 1;
+  for (let x = 0; x <= W; x++) S[x] = 0;
+  for (let y = 0; y < H; y++) {
+    let row = 0; S[(y + 1) * w1] = 0;
+    for (let x = 0; x < W; x++) { if (arr[y * W + x]) row++; S[(y + 1) * w1 + x + 1] = S[y * w1 + x + 1] + row; }
+  }
+  return S;
+}
+const POOL = { n: 0, ink: null, dist: null, satC: null, satI: null };
+function pool(N, N1) {
+  if (POOL.n < N1) {
+    const n = Math.ceil(N1 * 1.3);
+    POOL.n = n; POOL.ink = new Uint8Array(n); POOL.dist = new Uint16Array(n); POOL.satC = new Int32Array(n); POOL.satI = new Int32Array(n);
+  }
+  return POOL;
+}
+function satSum(S, W, x0, y0, x1, y1) {
+  const w1 = W + 1;
+  return S[(y1 + 1) * w1 + x1 + 1] - S[y0 * w1 + x1 + 1] - S[(y1 + 1) * w1 + x0] + S[y0 * w1 + x0];
+}
+function unionBB(a, b) {
+  if (!a) return b; if (!b) return a;
+  return { minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) };
+}
+const candBB = (geom, tx, ty) => ({ minX: tx, minY: ty, maxX: tx + geom.w, maxY: ty + geom.h });
+
+// A region around already-placed glyphs: ink flags, distance to nearest ink, and coverage sums.
+function makeRegion(list, M, cov) {
+  let bb = null;
+  for (const c of list) bb = unionBB(bb, c.bb);
+  const x0 = bb.minX - M, y0 = bb.minY - M;
+  const W = bb.maxX - bb.minX + 1 + 2 * M, H = bb.maxY - bb.minY + 1 + 2 * M;
+  const B = pool(W * H, (W + 1) * (H + 1));
+  const ink = B.ink.subarray(0, W * H); ink.fill(0);
+  for (const c of list) {
+    const p = c.geom.pts, ox = c.tx - x0, oy = c.ty - y0;
+    for (let k = 0; k < p.length; k += 3) { const i = (p[k + 1] + oy) * W + p[k] + ox; if (p[k + 2] > ink[i]) ink[i] = p[k + 2]; }
+  }
+  const dist = chebyshev(ink, W, H, B.dist);
+  return { x0, y0, W, H, ink, dist, satC: satLE(W, H, dist, cov, B.satC), satI: satNZ(W, H, ink, B.satI) };
+}
+// cells of a glyph's own box that its lines cover (within cov steps)
+function kcFor(geom, cov) {
+  if (geom.kcCov === cov) return geom.kc;
+  let kc;
+  const W = geom.w + 1, H = geom.h + 1;
+  if (geom.diag) kc = W * H;
+  else {
+    const ink = new Uint8Array(W * H), p = geom.pts;
+    for (let k = 0; k < p.length; k += 3) ink[p[k + 1] * W + p[k]] = 1;
+    const d = chebyshev(ink, W, H);
+    kc = 0; for (let i = 0; i < W * H; i++) if (d[i] <= cov) kc++;
+  }
+  geom.kc = kc; geom.kcCov = cov;
+  return kc;
+}
+const hit = (f, g) => f === 3 || g === 3 || (f === 2 && g === 2);
+
+/* ---------------- parameters ---------------- */
+function derive(P) {
+  const d = P.density, S = Math.max(1, Math.round(P.grain || 4));
+  // minimum gap between glyphs in lattice steps: touching, then a hairline, widening as density drops
+  const gap = d >= 0.96 ? 0 : Math.max(1, Math.round(Math.pow((0.96 - d) / 0.96, 1.5) * 3.5 * S));
+  // shape: width over height of the whole composition, on an even (log) scale: 1:4 tall, square in the middle, 10:1 strip.
+  // Held exactly since v31 (making room stretches the outline to it); before, it was only the layout's target.
+  const s = P.shape;
+  const A = s >= 0.5 ? Math.pow(10, 2 * s - 1) : Math.pow(4, 2 * s - 1);
+  return {
+    S, gap, aspect: A,
+    gapOut: gap === 0 ? 0 : 0.15,
+    cov: Math.max(1, Math.round(S / 2 * (1 + (1 - d) * 3))),   // empty space further than this from a line reads as a hole
+    logAspect: Math.log(A),
+    wAspect: 1.0,
+    wCov: 3.0 * d * d,
+    wPack: 0.2 + 0.8 * d,      // reward nesting: union box smaller than the glyphs' own boxes
+    wOrder: 0.12 / S,
+    wDrift: (0.04 + 0.12 * d) / S,
+    jitter: 0.04 + 0.22 * (1 - d),
+    altPen: 0.3,
+    nAssume: 7,
+    expand: Math.max(0, Math.min(1, (d - 0.55) / 0.35)),
+    fillEnds: d >= 0.65,       // seal-script rule: free ends run to the edge or the next letter
+    rise: d >= 0.65 ? Math.tan(Math.PI / 6) : null,   // dense: nothing rises above its word's first letter, beyond a 30° slope
+  };
+}
+
+/* ---------------- composer ---------------- */
+const NGEOM = 14, KPREV = 2, KWIDE = 3, STICK = 0.08, ALT_P = 0.3;
+
+function geomsFor(spec, stretch, S) {
+  const maps = CHARS[spec.ch];
+  const lock = spec.map && maps.indexOf(spec.map) >= 0 ? spec.map : null;  // held to one map: keyframes keep the first one's
+  const out = [], seen = new Set();
+  for (let k = 0; k < NGEOM; k++) {
+    const rng = mulberry32(hash32(spec.seed, 100 + k));
+    const roll = maps.length > 1 && rng() < ALT_P;   // always drawn, so a held map keeps the same randomness
+    const useAlt = lock ? lock !== maps[0] : roll;
+    const g = instantiate(useAlt ? maps[1] : maps[0], rng, stretch, S, useAlt);
+    if (!g || seen.has(g.key)) continue;
+    seen.add(g.key); out.push(g);
+  }
+  return out;
+}
+function maxDim(geoms, S) { let m = 0; for (const g of geoms) m = Math.max(m, g.w, g.h); return Math.min(m, 8 * S); }
+
+function makeCtx(base, extra, spec, D, M) {
+  const all = extra ? base.concat([extra]) : base;
+  let bb = null, floorAll = -Infinity, sumA = 0;
+  for (const c of all) { bb = unionBB(bb, c.bb); floorAll = Math.max(floorAll, c.ay); sumA += (c.geom.w + 1) * (c.geom.h + 1); }
+  const prev = all.length ? all[all.length - 1] : null;
+  const m = spec.m;
+  // breaks (rules 15–18): anchors below earlier lines; no box overlap across any break;
+  // a double space keeps the next word right of everything before it on the line; // keeps the next line below everything
+  let lineFloor = -Infinity, hardRight = -Infinity, hardBelow = -Infinity, maxAbove = -Infinity;
+  const boxes = [], above = [], byLine = new Map();
+  for (const c of all) {
+    const cm = c.spec.m;
+    if (cm.line < m.line) {
+      lineFloor = Math.max(lineFloor, c.ay); above.push(c.bb); maxAbove = Math.max(maxAbove, c.bb.maxY);
+      let L = byLine.get(cm.line); if (!L) byLine.set(cm.line, L = { boxes: [], maxY: -Infinity });
+      L.boxes.push(c.bb); L.maxY = Math.max(L.maxY, c.bb.maxY);
+    }
+    if (cm.line === m.line && cm.hw < m.hw) hardRight = Math.max(hardRight, c.bb.maxX);
+    if (cm.hl < m.hl) hardBelow = Math.max(hardBelow, c.bb.maxY);
+    if (cm.word !== m.word) boxes.push(c.bb);
+  }
+  return {
+    gap: D.gap, bb, sumA, prev, count: all.length, floorAll, lineFloor, hardRight, hardBelow, boxes, above, maxAbove,
+    aboveLines: [...byLine.values()],
+    newLine: !!(prev && prev.spec.m.line !== m.line),
+    wordFirst: all.find(c => c.spec.m.word === m.word) || null,
+    lines: m.line > 0 || all.some(c => c.line > 0),
+    R: all.length ? makeRegion(all, M, D.cov) : null,
+  };
+}
+function collides(geom, tx, ty, R, g) {
+  const ox = tx - R.x0, oy = ty - R.y0, W = R.W;
+  if (ox < 0 || oy < 0 || ox + geom.w >= W || oy + geom.h >= R.H) return true;
+  const p = geom.pts;
+  if (g >= 1) { const d = R.dist; for (let k = 0; k < p.length; k += 3) if (d[(p[k + 1] + oy) * W + p[k] + ox] < g) return true; }
+  else { const ink = R.ink; for (let k = 0; k < p.length; k += 3) { const e = ink[(p[k + 1] + oy) * W + p[k] + ox]; if (e && hit(e, p[k + 2])) return true; } }
+  return false;
+}
+// Rule 13: no earlier glyph inside this glyph's closed counters.
+function counterBlocked(geom, tx, ty, R) {
+  for (const c of geom.counters) {
+    if (c[1] - c[0] < 2 || c[3] - c[2] < 2) continue;
+    const x0 = c[0] + 1 + tx - R.x0, x1 = c[1] - 1 + tx - R.x0, y0 = c[2] + 1 + ty - R.y0, y1 = c[3] - 1 + ty - R.y0;
+    if (satSum(R.satI, R.W, x0, y0, x1, y1) > 0) return true;
+  }
+  return false;
+}
+let LOCAL = 0;
+function scoreAt(geom, kc, tx, ty, line, ctx, D, spec, gi) {
+  const cx0 = tx, cy0 = ty, cx1 = tx + geom.w, cy1 = ty + geom.h, b0 = ctx.bb;
+  const bx0 = b0 ? Math.min(b0.minX, cx0) : cx0, by0 = b0 ? Math.min(b0.minY, cy0) : cy0;
+  const bx1 = b0 ? Math.max(b0.maxX, cx1) : cx1, by1 = b0 ? Math.max(b0.maxY, cy1) : cy1;
+  const Wd = bx1 - bx0 + 1, Hd = by1 - by0 + 1, area = Wd * Hd;
+  const n = ctx.count + 1;
+  const Wp = ctx.lines ? Wd : Wd * Math.max(n, D.nAssume) / n;
+  let covered = kc;
+  const R = ctx.R;
+  if (R) {
+    const tot = satSum(R.satC, R.W, bx0 - R.x0, by0 - R.y0, bx1 - R.x0, by1 - R.y0);
+    const inC = satSum(R.satC, R.W, cx0 - R.x0, cy0 - R.y0, cx1 - R.x0, cy1 - R.y0);
+    const Ac = (geom.w + 1) * (geom.h + 1);
+    covered = tot - inC + kc + inC - kc * inC / Ac;
+  }
+  const uncov = Math.max(0, 1 - covered / area);
+  const comp = D.wAspect * Math.abs(Math.log(Wp / Hd) - D.logAspect) + D.wCov * uncov + D.wPack * Math.log(area / (ctx.sumA + (geom.w + 1) * (geom.h + 1)));
+  let local = 0;
+  const prev = ctx.prev;
+  if (prev && !ctx.newLine) {
+    const dd = prev.cx - (geom.cx + tx);
+    if (dd > 0) local += D.wOrder * dd;
+    local += D.wDrift * Math.max(0, prev.bb.minY - (ty + geom.h), ty - prev.bb.maxY);
+  }
+  if (prev && ctx.newLine) local += 0.1;
+  if (geom.alt) local += D.altPen;
+  local += D.jitter * u01(hash32(spec.seed ^ (gi * 7919), ((tx + 4096) * 8191) ^ (ty + 4096)));
+  LOCAL = local;
+  return comp + local;
+}
+function search(spec, geoms, ctx, D, topK) {
+  const best = [], prev = ctx.prev, R = ctx.R, S = D.S;
+  geoms.forEach((geom, gi) => {
+    let bestHere = null;
+    const kc = kcFor(geom, D.cov);
+    const tryAt = (tx, ty, line) => {
+      if (tx <= ctx.hardRight || ty <= ctx.hardBelow) return;
+      if (D.rise !== null && ctx.wordFirst) {
+        const f = ctx.wordFirst, Ax = geom.anchor[0] + tx, Ay = geom.anchor[1] + ty;
+        if (Ay < f.ay - D.rise * (Ax - f.ax)) return;
+      }
+      if (ctx.boxes.length) {
+        const x1 = tx + geom.w, y1 = ty + geom.h;
+        for (const b of ctx.boxes) if (tx <= b.maxX && b.minX <= x1 && ty <= b.maxY && b.minY <= y1) return;
+      }
+      if (ctx.aboveLines.length) {
+        // for each earlier line: sit below its letters in this column; where it has none here, below that whole line
+        const x1 = tx + geom.w;
+        for (const L of ctx.aboveLines) {
+          let any = false;
+          for (const b of L.boxes) if (tx <= b.maxX && b.minX <= x1) { any = true; if (ty <= b.maxY) return; }
+          if (!any && ty <= L.maxY) return;
+        }
+      }
+      if (R) {
+        if (collides(geom, tx, ty, R, ctx.gap)) return;
+        if (geom.counters.length && counterBlocked(geom, tx, ty, R)) return;
+      }
+      const sc = scoreAt(geom, kc, tx, ty, line, ctx, D, spec, gi);
+      if (!bestHere) bestHere = { spec, geom, gi, tx, ty, line, score: sc, local: LOCAL };
+      else if (sc < bestHere.score) { bestHere.tx = tx; bestHere.ty = ty; bestHere.line = line; bestHere.score = sc; bestHere.local = LOCAL; }
+    };
+    const [ax, ay] = geom.anchor;
+    const line = spec.m.line;
+    if (!prev) tryAt(0, 0, line);
+    else if (!ctx.newLine) {
+      const bb = ctx.bb, g = Math.max(1, ctx.gap);
+      // same line: anchor strictly right of the previous anchor (rule 14)
+      const axLo = Math.max(prev.ax + 1, ctx.hardRight + 1 + ax), axHi = Math.max(axLo, bb.maxX + g + ax);
+      let xs = [];
+      for (let a = axLo; a <= axHi; a++) xs.push(a);
+      if (xs.length > 30) xs = xs.slice(0, 21).concat(xs.slice(-9));
+      let tyLo = Math.max(bb.minY - geom.h - g, prev.bb.minY - geom.h - g - 2 * S);
+      let tyHi = Math.min(bb.maxY + g, prev.bb.maxY + g + 2 * S);
+      if (ctx.lineFloor > -Infinity) tyLo = Math.max(tyLo, ctx.lineFloor + 1 - ay);
+      for (const a of xs) for (let ty = tyLo; ty <= tyHi; ty++) tryAt(a - ax, ty, line);
+    } else {
+      // first glyph of a new line: back at the left edge, anchor below every earlier anchor
+      const bb = ctx.bb, g = Math.max(1, ctx.gap);
+      let shortest = Infinity;
+      for (const b of ctx.above) shortest = Math.min(shortest, b.maxY);
+      const tyL = Math.max(ctx.floorAll + 1 - ay, ctx.hardBelow + 1, shortest + 1);
+      const tyH = Math.max(tyL + g, Math.min(bb.maxY + g + 1, tyL + geom.h + 4 * S));
+      for (let tx = bb.minX - S; tx <= bb.minX + S; tx++) {
+        for (let ty = tyL; ty <= tyH; ty++) tryAt(tx, ty, line);
+        // always offer the spot fully below everything
+        const safe = Math.max(tyL, bb.maxY + g + 1);
+        if (safe > tyH) tryAt(tx, safe, line);
+      }
+    }
+    if (bestHere) best.push(bestHere);
+  });
+  best.sort((a, b) => a.score - b.score);
+  return best.slice(0, topK);
+}
+function finalize(c) {
+  c.line = c.spec.m.line;
+  c.bb = candBB(c.geom, c.tx, c.ty);
+  c.ax = c.geom.anchor[0] + c.tx; c.ay = c.geom.anchor[1] + c.ty;
+  c.cx = c.geom.cx + c.tx; c.cy = c.geom.cy + c.ty;
+  return c;
+}
+const sameCand = (a, b) => a && b && a.geom.key === b.geom.key && a.tx === b.tx && a.ty === b.ty && a.line === b.line;
+// last resort when nothing fits: right of everything on the same line, or below everything on a new line
+function fallback(spec, geoms, ctx) {
+  const geom = geoms[0], g = Math.max(1, ctx.gap), [ax, ay] = geom.anchor;
+  const bb = ctx.bb || { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  let tx, ty;
+  if (ctx.newLine) { tx = bb.minX; ty = Math.max(bb.maxY + g + 1, ctx.floorAll + 1 - ay); }
+  else { tx = Math.max(bb.maxX, ctx.hardRight) + g + 1; ty = Math.max(bb.minY, ctx.lineFloor + 1 - ay); }
+  return finalize({ spec, geom, gi: 0, tx, ty, line: spec.m.line, score: 0, local: 0 });
+}
+
+/* ---------------- fill pass (rules 17–18 in v0.3): grow into empty space ---------------- */
+function expandAll(placed, D, extra) {
+  if (D.expand <= 0 || placed.length < 2) return placed;
+  const out = placed.map(c => Object.assign({}, c));
+  let bb = null;
+  for (const c of out) bb = unionBB(bb, c.bb);
+  const x0 = bb.minX, y0 = bb.minY, W = bb.maxX - bb.minX + 1, H = bb.maxY - bb.minY + 1;
+  const gap = D.gap;
+  for (let i = 0; i < out.length; i++) {
+    const me = out[i];
+    // others: ink + distance field
+    const ink = new Uint8Array(W * H);
+    for (let j = 0; j < out.length; j++) {
+      if (j === i) continue;
+      const c = out[j], p = c.geom.pts, ox = c.tx - x0, oy = c.ty - y0;
+      for (let k = 0; k < p.length; k += 3) { const q = (p[k + 1] + oy) * W + p[k] + ox; if (p[k + 2] > ink[q]) ink[q] = p[k + 2]; }
+    }
+    const dist = gap >= 1 ? chebyshev(ink, W, H) : null;
+    const multi = out.some(c => c.line > 0);
+    const linesOK = nb => {
+      for (let l = 0; l < out.length; l++) {
+        const L = out[l]; if (L.line === 0) continue;
+        const lb = l === i ? nb : L.bb;
+        const per = new Map();
+        for (let e = 0; e < out.length; e++) {
+          const E = out[e]; if (E.line >= L.line) continue;
+          const eb = e === i ? nb : E.bb;
+          let q = per.get(E.line); if (!q) per.set(E.line, q = { any: false, maxY: -Infinity });
+          q.maxY = Math.max(q.maxY, eb.maxY);
+          if (lb.minX <= eb.maxX && eb.minX <= lb.maxX) { q.any = true; if (lb.minY <= eb.maxY) return false; }
+        }
+        for (const q of per.values()) if (!q.any && lb.minY <= q.maxY) return false;
+      }
+      return true;
+    };
+    const ok = (geom, tx, ty) => {
+      const ox = tx - x0, oy = ty - y0;
+      if (ox < 0 || oy < 0 || ox + geom.w >= W || oy + geom.h >= H) return false;
+      const p = geom.pts;
+      if (dist) { for (let k = 0; k < p.length; k += 3) if (dist[(p[k + 1] + oy) * W + p[k] + ox] < gap) return false; }
+      else for (let k = 0; k < p.length; k += 3) { const e = ink[(p[k + 1] + oy) * W + p[k] + ox]; if (e && hit(e, p[k + 2])) return false; }
+      // reading order (rules 12, 15)
+      const ax = geom.anchor[0] + tx, ay = geom.anchor[1] + ty;
+      for (let j = 0; j < out.length; j++) {
+        if (j === i) continue;
+        const c = out[j];
+        if (c.line === me.line) { if (j < i && c.ax >= ax) return false; if (j > i && c.ax <= ax) return false; }
+        else if (c.line < me.line) { if (c.ay >= ay) return false; }
+        else if (c.ay <= ay) return false;
+        // breaks
+        const nb = { minX: tx, minY: ty, maxX: tx + geom.w, maxY: ty + geom.h };
+        const [eb, em, lb, lm] = j < i ? [c.bb, c.spec.m, nb, me.spec.m] : [nb, me.spec.m, c.bb, c.spec.m];
+        if (em.word !== lm.word && lb.minX <= eb.maxX && eb.minX <= lb.maxX && lb.minY <= eb.maxY && eb.minY <= lb.maxY) return false;
+        if (em.line === lm.line && em.hw < lm.hw && lb.minX <= eb.maxX) return false;
+        if (em.hl < lm.hl && lb.minY <= eb.maxY) return false;
+      }
+      if (multi && !linesOK({ minX: tx, minY: ty, maxX: tx + geom.w, maxY: ty + geom.h })) return false;
+      if (extra && !extra(i, geom, tx, ty, out)) return false;
+      if (D.rise !== null) {
+        const w = me.spec.m.word, f = out.find(c => c.spec.m.word === w);
+        if (f === me) {
+          for (const c of out) if (c !== me && c.spec.m.word === w && c.ay < ay - D.rise * (c.ax - ax)) return false;
+        } else if (ay < f.ay - D.rise * (ax - f.ax)) return false;
+      }
+      return true;
+    };
+    const map = MAPS[me.geom.mapKey];
+    // seal-script rule: every free end runs as far as it can
+    const extend = (axis, name, step) => {
+      let moved = false;
+      for (let n = 0; n < 400; n++) {
+        const g = me.geom, X = {}, Y = {};
+        for (const k in g.X) X[k] = g.X[k] + me.tx;
+        for (const k in g.Y) Y[k] = g.Y[k] + me.ty;
+        (axis === 'X' ? X : Y)[name] += step;
+        const ng = buildGeom(g.mapKey, X, Y, g.alt);
+        if (!ng || ng.ink <= g.ink || !ok(ng, ng.ox, ng.oy)) break;
+        me.geom = ng; me.tx = ng.ox; me.ty = ng.oy; finalize(me); moved = true;
+      }
+      return moved;
+    };
+    if (D.fillEnds && map.free) {
+      for (const f of map.free) {
+        const g = me.geom, V = f.axis === 'X' ? g.X : g.Y;
+        extend(f.axis, f.v, V[f.v] >= V[f.other] ? 1 : -1);
+      }
+    }
+    const vars = [];
+    for (const v of map.xv) if (!(map.sym && v.name === map.sym[2])) vars.push(['X', v.name]);
+    for (const v of map.yv) vars.push(['Y', v.name]);
+    let moved = true, rounds = 0;
+    while (moved && rounds++ < 3) {
+      moved = false;
+      vars.forEach(([ax, name], vi) => {
+        for (const step of [-1, 1]) {
+          if (u01(hash32(me.spec.seed, 7000 + vi * 2 + (step > 0 ? 1 : 0))) >= D.expand) continue;
+          for (let n = 0; n < 200; n++) {
+            const g = me.geom;
+            const X = {}, Y = {};
+            for (const k in g.X) X[k] = g.X[k] + me.tx;
+            for (const k in g.Y) Y[k] = g.Y[k] + me.ty;
+            (ax === 'X' ? X : Y)[name] += step;
+            const ng = buildGeom(g.mapKey, X, Y, g.alt);
+            if (!ng || ng.ink <= g.ink) break;
+            const tx = ng.ox, ty = ng.oy;
+            if (!ok(ng, tx, ty)) break;
+            me.geom = ng; me.tx = tx; me.ty = ty; finalize(me); moved = true;
+          }
+        }
+      });
+    }
+  }
+  return out;
+}
+
+class Composer {
+  constructor() { this.specs = []; this.placed = []; this.before = []; this.view = []; this.cache = new Map(); this.P = null; }
+  geoms(spec) {
+    const st = this.P.stretch, S = derive(this.P).S;
+    let e = this.cache.get(spec.id);
+    if (!e || e.stretch !== st || e.S !== S || e.seed !== spec.seed || e.ch !== spec.ch || e.map !== (spec.map || null)) {
+      e = { stretch: st, S, seed: spec.seed, ch: spec.ch, map: spec.map || null, g: geomsFor(spec, st, S) };
+      this.cache.set(spec.id, e);
+    }
+    return e.g;
+  }
+  place(i) {
+    const D = derive(this.P), specs = this.specs, placed = this.placed;
+    const spec = specs[i], geoms = this.geoms(spec);
+    if (i === 0) {
+      const ctx = makeCtx([], null, spec, D, 0);
+      placed[0] = finalize(search(spec, geoms, ctx, D, 1)[0] || fallback(spec, geoms, ctx));
+      return;
+    }
+    // placing glyph i can reshape glyph i-1; keep the old one so deleting i restores exactly what a fresh solve gives
+    this.before[i] = placed[i - 1];
+    const base = placed.slice(0, i - 1);
+    const pspec = specs[i - 1], pgeoms = this.geoms(pspec);
+    const pctx = makeCtx(base, null, pspec, D, maxDim(pgeoms, D.S) + D.gap + 4);
+    const all = search(pspec, pgeoms, pctx, D, 99).map(finalize);
+    // the best few, plus the most generous shapes, so the previous glyph can open up for this one
+    let opts = all.slice(0, KPREV);
+    const rest = all.slice(KPREV).sort((a, b) => (b.geom.w + 1) * (b.geom.h + 1) - (a.geom.w + 1) * (a.geom.h + 1));
+    opts = opts.concat(rest.slice(0, KWIDE));
+    const cur = placed[i - 1];
+    if (cur && !opts.some(o => sameCand(o, cur))) opts.push(cur);
+    const M = maxDim(geoms, D.S) + D.gap + 4;
+    let best = null;
+    for (const o of opts) {
+      const ctx = makeCtx(base, o, spec, D, M);
+      const c = search(spec, geoms, ctx, D, 1)[0];
+      if (!c) continue;
+      const total = c.score + o.local - (sameCand(o, cur) ? STICK : 0);
+      if (!best || total < best.total) best = { total, o, c };
+    }
+    if (!best) best = { o: cur, c: fallback(spec, geoms, makeCtx(base, cur, spec, D, M)) };
+    placed[i - 1] = best.o;
+    placed[i] = finalize(best.c);
+  }
+  // specs: [{id, ch, seed, brk}] — brk is the break before the glyph: 'ws' space, 'wh' double space, 'ls' /, 'lh' //
+  update(specs, P, force) {
+    let line = 0, word = 0, hw = 0, hl = 0;
+    specs.forEach((s, i) => {
+      const b = i ? (s.brk || (s.spaceBefore ? 'ws' : null)) : null;
+      if (b) word++;
+      if (b === 'ls' || b === 'lh') { line++; hw++; }
+      if (b === 'lh') hl++;
+      if (b === 'wh') hw++;
+      s.m = { line, word, hw, hl };
+    });
+    const old = this.specs, prevP = this.P;
+    const sameP = prevP && !force && prevP.stretch === P.stretch && prevP.density === P.density && prevP.shape === P.shape && prevP.grain === P.grain;
+    this.P = P;
+    const eq = (a, b) => a.id === b.id && a.seed === b.seed && (a.brk || null) === (b.brk || null) && !!a.spaceBefore === !!b.spaceBefore && a.ch === b.ch && (a.map || null) === (b.map || null);
+    let prefix = 0;
+    while (prefix < old.length && prefix < specs.length && eq(old[prefix], specs[prefix])) prefix++;
+    this.specs = specs;
+    let changed = true;
+    if (sameP && prefix === old.length && this.placed.length === old.length) {
+      if (specs.length === old.length) changed = false;
+      for (let i = old.length; i < specs.length; i++) this.place(i);         // append
+    } else if (sameP && prefix === specs.length) {
+      this.placed.length = specs.length;                                       // delete at end
+      if (specs.length && this.before[specs.length]) this.placed[specs.length - 1] = this.before[specs.length];
+      this.before.length = specs.length;
+    } else {
+      this.placed = []; this.before = [];
+      for (let i = 0; i < specs.length; i++) this.place(i);                    // full re-solve
+    }
+    // a fresh list on every change: below density 0.55 fill has nothing to do and would hand back this.placed itself,
+    // which typing grows in place, so caches keyed on the list (make-room, drawing) never saw the new letters (v21–v25)
+    if (changed || !this.view) this.view = expandAll(this.placed.slice(), derive(P));
+    const ids = new Set(specs.map(s => s.id));
+    for (const k of this.cache.keys()) if (!ids.has(k)) this.cache.delete(k);
+    // make room for the weights (v23): depends on the layout above and on the weight settings only
+    const wk = [P.wMin, P.wMax, P.contrast, P.grain, P.density, P.shape].join();
+    if (this.roomBase !== this.view || this.roomKey !== wk) { this.roomBase = this.view; this.roomKey = wk; this.room = makeRoom(this.view, derive(P), P); }
+    return this.room;
+  }
+}
+
+/* ---------------- weight → shapes ---------------- */
+const GAP_IN = 0.15;
+
+/* ---------------- corner radii (rules 20–24) ---------------- */
+function subtractRect(r, q) {
+  const ix0 = Math.max(r.x0, q.x0), ix1 = Math.min(r.x1, q.x1), iy0 = Math.max(r.y0, q.y0), iy1 = Math.min(r.y1, q.y1);
+  if (ix1 - ix0 <= 1e-9 || iy1 - iy0 <= 1e-9) return [r];
+  const out = [], E = 1e-9;
+  if (ix0 - r.x0 > E) out.push({ x0: r.x0, x1: ix0, y0: r.y0, y1: r.y1 });
+  if (r.x1 - ix1 > E) out.push({ x0: ix1, x1: r.x1, y0: r.y0, y1: r.y1 });
+  if (iy0 - r.y0 > E) out.push({ x0: ix0, x1: ix1, y0: r.y0, y1: iy0 });
+  if (r.y1 - iy1 > E) out.push({ x0: ix0, x1: ix1, y0: iy1, y1: r.y1 });
+  return out;
+}
+function cornerSquare(p) {
+  const xa = p.x, xb = p.x + p.sx * p.R, ya = p.y, yb = p.y + p.sy * p.R;
+  return { x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(ya, yb), y1: Math.max(ya, yb) };
+}
+// For one glyph: decide which L-corners are rounded and how much, and return the squares to cut from each stroke
+// plus the corner pieces that replace them. Outer curve: circle of radius R. Inner: ellipse (R - tv, R - th),
+// or sharp when R doesn't exceed both thicknesses.
+function roundCorners(c, list, rects, segs, boxes, P, S) {
+  const cuts = list.map(() => []), pieces = [];
+  const g = c.geom, seed = c.spec.seed;
+  const Rs = (g.corners || []).map(() => 0);
+  const share = P.corners || 0;
+  const r0 = Math.min(P.rMin || 0, P.rMax || 0) * S, r1 = Math.max(P.rMin || 0, P.rMax || 0) * S;
+  if (!g.corners || !g.corners.length || share <= 0 || r1 <= 0) return { cuts, pieces, Rs };
+  const Rd = g.corners.map((cn, ci) => u01(hash32(seed, 8000 + ci)) < share ? r0 + (r1 - r0) * u01(hash32(seed, 8100 + ci)) : 0);
+  // straight run available along stroke s, leaving the corner at rail position cr in direction dir
+  const run = (s, other, cr, outer, dir, ci) => {
+    const rc = s.o === 'H' ? rects[list.indexOf(s)] : rects[list.indexOf(s)];
+    const far = s.o === 'H' ? (dir > 0 ? rc.x1 : rc.x0) : (dir > 0 ? rc.y1 : rc.y0);
+    let avail = (far - outer) * dir;
+    for (const j of s.joins) {
+      const o = list[j];
+      if (o === other || o.o === s.o) continue;
+      if ((o.r - cr) * dir <= 0) continue;
+      // is o's meeting with s another rounded corner?
+      const k2 = g.corners.findIndex((cn, k) => k !== ci && Rd[k] > 0 && ((list[cn.v] === s && list[cn.h] === o) || (list[cn.h] === s && list[cn.v] === o)));
+      if (k2 >= 0) avail = Math.min(avail, (far - outer) * dir * Rd[ci] / (Rd[ci] + Rd[k2]));
+      else avail = Math.min(avail, ((dir > 0 ? o.lo : o.hi) - outer) * dir);
+    }
+    return avail;
+  };
+  g.corners.forEach((cn, ci) => {
+    if (Rd[ci] <= 0) return;
+    const V = list[cn.v], H = list[cn.h];
+    const cx = V.r, cy = H.r;
+    const sx = H.a === cx ? 1 : -1, sy = V.a === cy ? 1 : -1;
+    const Ox = sx > 0 ? V.lo : V.hi, Oy = sy > 0 ? H.lo : H.hi;
+    const tv = V.hi - V.lo, th = H.hi - H.lo;
+    let R = Math.min(Rd[ci], run(H, V, cx, Ox, sx, ci), run(V, H, cy, Oy, sy, ci));
+    const tmax = Math.max(tv, th);
+    if (R > tmax) {
+      // a bent band reaches into the space inside the corner: keep it clear of other strokes
+      // measured against the drawn strokes (their full thickness), not their centre lines
+      let Robs = Infinity;
+      const near = (x0, x1, y0, y1) => {
+        const ua = (x0 - Ox) * sx, ub = (x1 - Ox) * sx, va = (y0 - Oy) * sy, vb = (y1 - Oy) * sy;
+        const u0 = Math.min(ua, ub), u1 = Math.max(ua, ub), v0 = Math.min(va, vb), v1 = Math.max(va, vb);
+        if (u1 <= 0 || v1 <= 0) return;
+        const m = Math.max(Math.max(u0, 0), Math.max(v0, 0));
+        if (m < Robs) Robs = m;
+      };
+      for (const o of segs) {
+        if (o === V || o === H) continue;
+        if (o.o === 'V') near(o.lo, o.hi, o.a, o.b); else near(o.a, o.b, o.lo, o.hi);
+      }
+      for (const bx of boxes) near(bx.x0, bx.x1, bx.y0, bx.y1);
+      R = Math.min(R, Math.max(Robs - 0.3, tmax));
+    }
+    if (!(R > 0.05)) return;
+    const p = { k: 'c', x: Ox, y: Oy, sx, sy, R, tv, th };
+    const sq = cornerSquare(p);
+    cuts[cn.v].push(sq); cuts[cn.h].push(sq);
+    pieces.push(p); Rs[ci] = R;
+  });
+  return { cuts, pieces, Rs };
+}
+
+/* ---------------- path output: one outline per glyph, every subpath clockwise ---------------- */
+const f3 = v => +v.toFixed(3);
+function rectPath(x, y, w, h) { return 'M' + f3(x) + ' ' + f3(y) + 'H' + f3(x + w) + 'V' + f3(y + h) + 'H' + f3(x) + 'Z'; }
+function polyPath(p) {
+  let a = 0;
+  for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; }
+  const idx = [];
+  for (let i = 0; i < p.length; i += 2) idx.push(i);
+  if (a < 0) idx.reverse();
+  return idx.map((i, n) => (n ? 'L' : 'M') + f3(p[i]) + ' ' + f3(p[i + 1])).join('') + 'Z';
+}
+function cornerPath(x, y, sx, sy, R, tv, th) {
+  const P = (u, v) => [x + sx * u, y + sy * v];
+  let pts, segs;
+  if (R <= Math.max(tv, th) + 1e-9) { pts = [P(0, R), P(R, 0), P(R, R)]; segs = [[R, R, 1], null, null]; }
+  else { pts = [P(0, R), P(R, 0), P(R, th), P(tv, R)]; segs = [[R, R, 1], null, [R - tv, R - th, 0], null]; }
+  if (sx * sy < 0) {
+    // mirrored: arcs turn the other way and the outline runs anticlockwise, so reverse it
+    const n = pts.length, rp = [pts[0]], rs = [];
+    for (let i = n - 1; i >= 1; i--) rp.push(pts[i]);
+    for (let i = n - 1; i >= 0; i--) rs.push(segs[i]);
+    pts = rp; segs = rs;
+  }
+  let d = 'M' + f3(pts[0][0]) + ' ' + f3(pts[0][1]);
+  for (let i = 0; i < pts.length; i++) {
+    const q = pts[(i + 1) % pts.length], a = segs[i];
+    d += a ? 'A' + f3(a[0]) + ' ' + f3(a[1]) + ' 0 0 ' + a[2] + ' ' + f3(q[0]) + ' ' + f3(q[1]) : 'L' + f3(q[0]) + ' ' + f3(q[1]);
+  }
+  return d + 'Z';
+}
+// V with arms of thickness t1, t2 (measured across the stroke) and an apex rounded to radius R.
+// Outer apex: a circle tangent to both outer edges. Inner notch: the concentric circle, radius R - max(t1, t2),
+// or sharp if that's 0 or less.
+function vPath(x0, y0, xm, yb, x2, t1, t2, R) {
+  const dy = yb - y0, l1 = Math.hypot(xm - x0, dy), l2 = Math.hypot(x2 - xm, dy);
+  const a = Math.min(t1 * l1 / dy, 0.85 * (xm - x0)), b = Math.min(t2 * l2 / dy, 0.85 * (x2 - xm));
+  const ta = a * dy / l1, tb = b * dy / l2;                       // thickness actually drawn, across the stroke
+  const eA = [(x0 - xm) / l1, (y0 - yb) / l1], eB = [(x2 - xm) / l2, (y0 - yb) / l2];
+  const cos2 = eA[0] * eB[0] + eA[1] * eB[1], half = Math.acos(Math.max(-1, Math.min(1, cos2))) / 2, tanH = Math.tan(half);
+  // inner apex: where the two inner edges meet
+  const px = x0 + a, qx = x2 - b, d1x = xm - x0, d2x = xm - x2, den = d1x * dy - dy * d2x;
+  const u = den ? ((qx - px) * dy) / den : -1;
+  const notch = u > 0 && u < 1, ix = px + u * d1x, iy = y0 + u * dy;
+  const P = (x, y) => f3(x) + ' ' + f3(y);
+  let Ro = R > 0 ? Math.min(R, 0.95 * Math.min(l1, l2) * tanH) : 0;
+  let d = 'M' + P(x0, y0);
+  if (notch) {
+    d += 'L' + P(px, y0);
+    const li = Math.min(Math.hypot(ix - px, iy - y0), Math.hypot(ix - qx, iy - y0));
+    const ri = Math.min(Ro - Math.max(ta, tb), 0.95 * li * tanH);
+    if (ri > 0.02) {
+      const dt = ri / tanH;
+      d += 'L' + P(ix + eA[0] * dt, iy + eA[1] * dt) + 'A' + f3(ri) + ' ' + f3(ri) + ' 0 0 0 ' + P(ix + eB[0] * dt, iy + eB[1] * dt);
+    } else d += 'L' + P(ix, iy);
+    d += 'L' + P(qx, y0);
+  }
+  d += 'L' + P(x2, y0);
+  if (Ro > 0.02) {
+    const dt = Ro / tanH;
+    d += 'L' + P(xm + eB[0] * dt, yb + eB[1] * dt) + 'A' + f3(Ro) + ' ' + f3(Ro) + ' 0 0 1 ' + P(xm + eA[0] * dt, yb + eA[1] * dt);
+  } else d += 'L' + P(xm, yb);
+  return d + 'Z';
+}
+function piecePath(s) {
+  if (s.k === 'r') return rectPath(s.x, s.y, s.w, s.h);
+  if (s.k === 'p') return polyPath(s.p);
+  if (s.k === 'v') return vPath(s.x0, s.y0, s.xm, s.yb, s.x2, s.t1, s.t2, s.R);
+  return cornerPath(s.x, s.y, s.sx, s.sy, s.R, s.tv, s.th);
+}
+const ext = (s, side) => s.dir === 0 ? s.t / 2 : (s.dir === side ? s.t : 0);
+
+// Each stroke's full weight, in lattice steps. contrast (stress): -1 thick horizontals, 0 random per stroke, +1 thick verticals.
+// vert is how vertical a stroke is: 1 for verticals, 0 for horizontals, |dy|/length for diagonals.
+function weightFn(P, S) {
+  const lo = Math.min(P.wMin, P.wMax) * S, hi = Math.max(P.wMin, P.wMax) * S;
+  const con = Math.max(-1, Math.min(1, P.contrast || 0));
+  return (seed, k, vert) => {
+    const rand = lo + (hi - lo) * u01(hash32(seed, 5000 + k));
+    if (!con) return rand;
+    const tv = con > 0 ? hi : lo, th = con > 0 ? lo : hi;
+    const target = th + (tv - th) * vert;
+    return rand + (target - rand) * Math.abs(con);
+  };
+}
+const extT = (dir, t, side) => dir === 0 ? t / 2 : (dir === side ? t : 0);   // how far a stroke grows to one side (rule 10)
+
+/* ---------------- make room (v23): every stroke gets its full weight ----------------
+   Layout places strokes as lines on the grid; weight used to be clamped to whatever space was left (rule 11).
+   Now, before drawing, the layout makes room. It keeps the arrangement: every letter's own rails stay in the same
+   order (so its map, joins and counters don't change), and the reading order, breaks and V/X boxes are kept. Then,
+   sideways and then up and down, it pushes rails apart by exactly what each stroke's full weight needs: the strokes
+   on either side of a gap, plus the gap itself. Pushing only ever adds space, so it always has an answer; the cost
+   is that the composition grows. Then letters grow back into the space that opened (fill and free ends, rules 19–20),
+   checking weight as they go. Nothing moves where everything already fits. */
+function strokeT(out, P, S) {
+  const wt = weightFn(P, S);
+  return out.map(c => c.geom.diag ? null : c.geom.segs.map((s, si) => wt(c.spec.seed, si, s.o === 'V' ? 1 : 0)));
+}
+// pairs that the layout keeps apart at box level: different words don't overlap; clean breaks stay clean
+function boxRules(view) {
+  const rules = [];
+  for (let i = 0; i < view.length; i++) for (let j = i + 1; j < view.length; j++) {
+    const a = view[i], b = view[j], am = a.spec.m, bm = b.spec.m;
+    if (am.word === bm.word) continue;
+    const A = a.bb, B = b.bb;
+    const sx = A.maxX < B.minX ? [i, j] : B.maxX < A.minX ? [j, i] : null;
+    const sy = A.maxY < B.minY ? [i, j] : B.maxY < A.minY ? [j, i] : null;
+    if (am.line === bm.line && am.hw !== bm.hw) rules.push({ axis: 'x', lo: i, hi: j });    // two spaces: right of everything before
+    if (am.hl !== bm.hl) rules.push({ axis: 'y', lo: i, hi: j });                            // //: below everything before
+    // otherwise keep them apart along the axis that separates them now (lines prefer below, words prefer beside)
+    if (sx && (!sy || am.line === bm.line)) rules.push({ axis: 'x', lo: sx[0], hi: sx[1] });
+    else if (sy) rules.push({ axis: 'y', lo: sy[0], hi: sy[1] });
+  }
+  return rules;
+}
+function pushAxis(out, T, axis, D, rules) {
+  const X = axis === 'x', vars = [];
+  // variables: each letter's distinct rail positions on this axis; a V or X moves as one piece
+  const G = out.map(c => {
+    const g = c.geom, off = X ? c.tx : c.ty;
+    if (g.diag) { const v = vars.length; vars.push(off); return { diag: true, v, size: X ? g.w : g.h, base: v, n: 1 }; }
+    const vals = [...new Set(Object.values(X ? g.X : g.Y))].sort((a, b) => a - b), base = vars.length;
+    for (const val of vals) vars.push(val + off);
+    return { diag: false, at: new Map(vals.map((val, k) => [val, base + k])), base, n: vals.length };
+  });
+  // elements: every stroke (and every V/X box) with its extent along this axis and across it
+  const els = [];
+  out.forEach((c, gi) => {
+    const g = c.geom, oB = X ? c.ty : c.tx;
+    if (g.diag) {
+      const v = G[gi].v, b0 = oB, b1 = oB + (X ? g.h : g.w);
+      els.push({ gi, si: -1, lo: v, loOff: 0, hi: v, hiOff: G[gi].size, eLo: 0, eHi: 0, c0: b0, c1: b1, d0: b0, d1: b1 });
+      return;
+    }
+    g.segs.forEach((s, si) => {
+      const t = T[gi][si], at = G[gi].at;
+      if ((s.o === 'V') === X) els.push({ gi, si, s, lo: at.get(s.r), loOff: 0, hi: at.get(s.r), hiOff: 0, eLo: extT(s.dir, t, -1), eHi: extT(s.dir, t, 1), c0: s.a + oB, c1: s.b + oB, d0: s.a + oB, d1: s.b + oB });
+      else els.push({ gi, si, s, lo: at.get(s.a), loOff: 0, hi: at.get(s.b), hiOff: 0, eLo: 0, eHi: 0, c0: s.r + oB, c1: s.r + oB, d0: s.r + oB - extT(s.dir, t, -1), d1: s.r + oB + extT(s.dir, t, 1) });
+    });
+  });
+  const cons = [], add = (u, v, d) => cons.push([u, v, d]);   // vars[v] >= vars[u] + d
+  // each letter's rails keep their order, at least one step apart (rule 3), so its map and joins hold
+  for (const gg of G) for (let k = 1; k < gg.n; k++) add(gg.base + k - 1, gg.base + k, 1);
+  // strokes that face each other across a gap: room for both weights plus the gap (rule 11), and the density gap (rule 13)
+  for (const P of els) for (const Q of els) {
+    if (P === Q) continue;
+    const same = P.gi === Q.gi;
+    if (same && (P.si < 0 || P.s.joins.has(Q.si))) continue;
+    const pHi = vars[P.hi] + P.hiOff, qLo = vars[Q.lo] + Q.loOff;
+    const point = E => E.lo === E.hi && E.hiOff === E.loOff;   // a stroke across this axis is a single position along it
+    if (pHi === qLo && !same && !(point(P) && point(Q)) && ((P.d0 <= Q.d1 && Q.d0 <= P.d1) || (P.c0 <= Q.c1 && Q.c0 <= P.c1))) { add(P.hi, Q.lo, P.hiOff - Q.loOff); continue; }   // touching: keep the order (two strokes meeting end to end on one line may part)
+    if (!(pHi < qLo)) continue;
+    let d = -Infinity;
+    if (P.d0 <= Q.d1 && Q.d0 <= P.d1) d = P.eHi + Q.eLo + (same ? GAP_IN : D.gapOut);
+    if (!same && D.gap >= 1 && Math.max(P.c0, Q.c0) - Math.min(P.c1, Q.c1) < D.gap && qLo - pHi >= D.gap) d = Math.max(d, D.gap);
+    if (d > -Infinity) add(P.hi, Q.lo, d + P.hiOff - Q.loOff);
+  }
+  // a stroke never grows past the far end of a stroke it joins (keeps a c's mouth open): lengthen that stroke instead
+  out.forEach((c, gi) => {
+    const g = c.geom;
+    if (g.diag) return;
+    g.segs.forEach((s, si) => {
+      if ((s.o === 'V') !== X) return;
+      const t = T[gi][si], at = G[gi].at, v = at.get(s.r), eHi = extT(s.dir, t, 1), eLo = extT(s.dir, t, -1);
+      for (const j of s.joins) {
+        const o = g.segs[j];
+        if (o.o === s.o) continue;
+        if (eHi > 0 && o.b > s.r) add(v, at.get(o.b), eHi + GAP_IN);
+        if (eLo > 0 && o.a < s.r) add(at.get(o.a), v, eLo + GAP_IN);
+      }
+    });
+  });
+  // boxes kept apart at word and line level
+  const lo = gi => G[gi].base, hi = gi => G[gi].base + G[gi].n - 1, hiOff = gi => G[gi].diag ? G[gi].size : 0;
+  for (const r of rules) if (r.axis === axis) add(hi(r.lo), lo(r.hi), 1 + hiOff(r.lo));
+  // rule 17 (/): a letter with nothing of an earlier line above it in its column sits below that whole line
+  if (!X) out.forEach((c, j) => {
+    const lines = new Map();
+    out.forEach((e, i) => { if (e.spec.m.line < c.spec.m.line) { let L = lines.get(e.spec.m.line); if (!L) lines.set(e.spec.m.line, L = []); L.push(i); } });
+    for (const L of lines.values()) if (!L.some(i => c.bb.minX <= out[i].bb.maxX && out[i].bb.minX <= c.bb.maxX)) for (const i of L) add(hi(i), lo(j), 1 + hiOff(i));
+  });
+  // reading order (rule 14): anchors left to right within a line; every anchor below every anchor of earlier lines
+  const anc = gi => { const c = out[gi], gg = G[gi]; return gg.diag ? gg.v : gg.at.get(c.geom.anchor[X ? 0 : 1]); };
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+    const a = out[i].spec.m, b = out[j].spec.m;
+    if (X && a.line === b.line && j === i + 1) add(anc(i), anc(j), 1);
+    if (!X && a.line < b.line) add(anc(i), anc(j), 1);
+  }
+  // dense: nothing rises above its word's first letter, beyond a 30° slope
+  if (!X && D.rise !== null) {
+    const first = new Map();
+    out.forEach((c, gi) => { if (!first.has(c.spec.m.word)) first.set(c.spec.m.word, gi); });
+    out.forEach((c, gi) => { const f = first.get(c.spec.m.word); if (f !== gi) add(anc(f), anc(gi), -D.rise * (c.ax - out[f].ax)); });
+  }
+  // push: only ever forwards along the axis, by whole steps
+  const x = vars.slice();
+  cons.sort((a, b) => x[a[0]] - x[b[0]]);
+  let any = false, changed = true, rounds = 0;
+  while (changed) {
+    if (rounds++ > 80) return null;           // can't satisfy everything: give up and keep the layout as it was
+    changed = false;
+    for (const [u, v, d] of cons) { const need = Math.ceil(x[u] + d - 1e-9); if (x[v] < need) { x[v] = need; changed = any = true; } }
+  }
+  if (!any) return false;
+  const res = out.map((c, gi) => {
+    const gg = G[gi];
+    let moved = false;
+    for (let k = 0; k < gg.n; k++) if (x[gg.base + k] !== vars[gg.base + k]) moved = true;
+    if (!moved) return c;
+    const n = Object.assign({}, c), g = c.geom;
+    if (gg.diag) { if (X) n.tx = x[gg.v]; else n.ty = x[gg.v]; return finalize(n); }
+    const ax = {}, ay = {};
+    for (const k in g.X) ax[k] = X ? x[gg.at.get(g.X[k])] : g.X[k] + c.tx;
+    for (const k in g.Y) ay[k] = X ? g.Y[k] + c.ty : x[gg.at.get(g.Y[k])];
+    const ng = buildGeom(g.mapKey, ax, ay, g.alt);
+    if (!ng) return null;
+    n.geom = ng; n.tx = ng.ox; n.ty = ng.oy;
+    return finalize(n);
+  });
+  return res.some(c => !c) ? null : res;
+}
+// How much weight a letter's strokes would lose to clamping (rule 11), counting only pairs that involve letter i.
+// Used to let letters grow back into new space without taking weight from anything.
+function strokesOf(c, Ti) {
+  const g = c.geom;
+  if (g.diag) return { box: { x0: c.tx, y0: c.ty, x1: c.tx + g.w, y1: c.ty + g.h }, list: [] };
+  return { box: null, list: g.segs.map((s, si) => ({ o: s.o, r: s.r + (s.o === 'V' ? c.tx : c.ty), a: s.a + (s.o === 'V' ? c.ty : c.tx), b: s.b + (s.o === 'V' ? c.ty : c.tx), dir: s.dir, t: Ti[si], joins: s.joins, si })) };
+}
+function shortfall(s, o, same, D) {
+  let worst = 0;
+  for (const side of [-1, 1]) {
+    const es = extT(s.dir, s.t, side);
+    if (es <= 0) continue;
+    if (o.o === s.o) {
+      if ((o.r - s.r) * side > 0 && o.a <= s.b && o.b >= s.a) worst = Math.max(worst, es + extT(o.dir, o.t, -side) + (same ? GAP_IN : D.gapOut) - Math.abs(o.r - s.r));
+    } else if (o.r + extT(o.dir, o.t, 1) >= s.a && o.r - extT(o.dir, o.t, -1) <= s.b) {
+      if (side > 0 && o.a > s.r) worst = Math.max(worst, es + (same ? GAP_IN : D.gapOut) - (o.a - s.r));
+      else if (side < 0 && o.b < s.r) worst = Math.max(worst, es + (same ? GAP_IN : D.gapOut) - (s.r - o.b));
+    }
+  }
+  return worst;
+}
+function boxShortfall(s, bx, D) {
+  let worst = 0;
+  const [p0, p1, q0, q1] = s.o === 'V' ? [bx.x0, bx.x1, bx.y0, bx.y1] : [bx.y0, bx.y1, bx.x0, bx.x1];
+  if (!(q0 <= s.b && q1 >= s.a)) return 0;
+  const eHi = extT(s.dir, s.t, 1), eLo = extT(s.dir, s.t, -1);
+  if (eHi > 0 && p0 > s.r) worst = Math.max(worst, eHi + D.gapOut - (p0 - s.r));
+  if (eLo > 0 && p1 < s.r) worst = Math.max(worst, eLo + D.gapOut - (s.r - p1));
+  return worst;
+}
+function letterShortfall(i, me, out, T, D) {
+  const A = strokesOf(me, T[i]);
+  let sum = 0;
+  // within the letter: joins and facing strokes
+  for (const s of A.list) {
+    for (const side of [-1, 1]) {
+      const es = extT(s.dir, s.t, side);
+      if (es <= 0) continue;
+      for (const j of s.joins) { const o = A.list[j]; if (o.o === s.o) continue; const far = side > 0 ? o.b - s.r : s.r - o.a; if (far > 0) sum += Math.max(0, es + GAP_IN - far); }
+    }
+    for (const o of A.list) if (o !== s && !s.joins.has(o.si)) sum += shortfall(s, o, true, D);
+  }
+  for (let j = 0; j < out.length; j++) {
+    if (j === i) continue;
+    const B = strokesOf(out[j], T[j]);
+    for (const s of A.list) { for (const o of B.list) sum += shortfall(s, o, false, D); if (B.box) sum += boxShortfall(s, B.box, D); }
+    for (const o of B.list) { for (const s of A.list) sum += shortfall(o, s, false, D); if (A.box) sum += boxShortfall(o, A.box, D); }
+  }
+  return sum;
+}
+// The composition rules that are cheap to check (14, 15, 17, 18). Returns how many are broken.
+function ruleBreaks(view, D) {
+  let n = 0;
+  for (let i = 0; i < view.length; i++) for (let j = i + 1; j < view.length; j++) {
+    const a = view[i], b = view[j], am = a.spec.m, bm = b.spec.m, A = a.bb, B = b.bb;
+    if (am.word !== bm.word && A.minX <= B.maxX && B.minX <= A.maxX && A.minY <= B.maxY && B.minY <= A.maxY) n++;
+    if (am.line === bm.line && am.hw !== bm.hw && !(B.minX > A.maxX)) n++;
+    if (am.hl !== bm.hl && !(B.minY > A.maxY)) n++;
+    if (am.line === bm.line && j === i + 1 && !(b.ax > a.ax)) n++;
+    if (am.line < bm.line && !(b.ay > a.ay)) n++;
+  }
+  for (const G of view) {
+    const lines = new Map();
+    for (const c of view) if (c.spec.m.line < G.spec.m.line) { let L = lines.get(c.spec.m.line); if (!L) lines.set(c.spec.m.line, L = []); L.push(c.bb); }
+    for (const L of lines.values()) {
+      let any = false, maxY = -Infinity;
+      for (const b of L) { maxY = Math.max(maxY, b.maxY); if (G.bb.minX <= b.maxX && b.minX <= G.bb.maxX) { any = true; if (G.bb.minY <= b.maxY) n++; } }
+      if (!any && G.bb.minY <= maxY) n++;
+    }
+  }
+  if (D.rise !== null) {
+    const first = new Map();
+    for (const c of view) { const w = c.spec.m.word; if (!first.has(w)) first.set(w, c); else { const f = first.get(w); if (c.ay < f.ay - D.rise * (c.ax - f.ax) - 1e-9) n++; } }
+  }
+  view.forEach((c, j) => {
+    const inside = (x0, x1, y0, y1, o) => { const p = o.geom.pts; for (let q = 0; q < p.length; q += 3) { const x = p[q] + o.tx, y = p[q + 1] + o.ty; if (x > x0 && x < x1 && y > y0 && y < y1) return true; } return false; };
+    for (const k of c.geom.counters) for (let i = 0; i < j; i++) if (inside(k[0] + c.tx, k[1] + c.tx, k[2] + c.ty, k[3] + c.ty, view[i])) n++;
+    if (c.geom.diag) view.forEach((o, i) => { if (i !== j && inside(c.tx, c.tx + c.geom.w, c.ty, c.ty + c.geom.h, o)) n++; });
+  });
+  return n;
+}
+// v25: give the outline back its shape. Making room grows the composition along the axis that needed room (heavy
+// verticals widen it). The other axis is then stretched to match: every rail along it spreads out by the same factor,
+// rounded to the grid, so no gap shrinks and the order of everything is kept. Letters get taller (or wider), keep their
+// full weight, and the hairline gaps along the axis that needed room stay hairlines.
+function stretchAxis(out, axis, s, origin) {
+  const X = axis === 'x', f = v => origin + Math.round((v - origin) * s);
+  const res = out.map(c => {
+    const g = c.geom, ax = {}, ay = {};
+    for (const k in g.X) ax[k] = X ? f(g.X[k] + c.tx) : g.X[k] + c.tx;
+    for (const k in g.Y) ay[k] = X ? g.Y[k] + c.ty : f(g.Y[k] + c.ty);
+    const ng = buildGeom(g.mapKey, ax, ay, g.alt);
+    return ng ? finalize(Object.assign({}, c, { geom: ng, tx: ng.ox, ty: ng.oy })) : null;
+  });
+  return res.some(c => !c) ? null : res;
+}
+function outlineOf(v) { let bb = null; for (const c of v) bb = unionBB(bb, c.bb); return bb; }
+function makeRoom(view, D, P, held = true) {
+  if (!view.length) return view;
+  const T = strokeT(view, P, D.S), rules = boxRules(view);
+  const push = start => {
+    let out = start, good = start;
+    for (let round = 0; round < 3; round++) {
+      let moved = false, stuck = false;
+      for (const axis of ['x', 'y']) {
+        const r = pushAxis(out, T, axis, D, rules);
+        if (r === null) { stuck = true; break; }
+        if (r) { out = r; moved = true; }
+      }
+      if (stuck) break;            // keep the last complete round
+      good = out;
+      if (!moved) break;
+    }
+    return good;
+  };
+  let good = push(view);
+  if (held) {
+    // v31: the outline is held to the shape setting's proportions. Whatever the layout and making room left, the short
+    // axis is stretched to match: its rails spread by one factor, rounded to the grid, so nothing gets closer and the
+    // order of everything is kept. Exact to within a grid step.
+    for (let k = 0; k < 3; k++) {
+      const b = outlineOf(good), w = b.maxX - b.minX, h = b.maxY - b.minY;
+      if (!(w > 0 && h > 0) || Math.abs(Math.log(w / h / D.aspect)) < 0.005) break;
+      const st = w / h < D.aspect ? stretchAxis(good, 'x', D.aspect * h / w, b.minX) : stretchAxis(good, 'y', w / h / D.aspect, b.minY);
+      if (!st) break;
+      const next = push(st), nb = outlineOf(next);   // the V's apex is recentred after stretching, which can need a step of room
+      if (nb.maxX - nb.minX === w && nb.maxY - nb.minY === h) break;   // within a grid step already
+      good = next;
+    }
+  } else if (good !== view) {
+    // the outline's shape, as the layout made it, and as making room left it (specimens: no shape to hold)
+    const b0 = outlineOf(view), b1 = outlineOf(good);
+    const a0 = Math.max(1, b0.maxX - b0.minX) / Math.max(1, b0.maxY - b0.minY), a1 = Math.max(1, b1.maxX - b1.minX) / Math.max(1, b1.maxY - b1.minY);
+    const st = a1 > a0 * 1.02 ? stretchAxis(good, 'y', a1 / a0, b1.minY) : a1 < a0 / 1.02 ? stretchAxis(good, 'x', a0 / a1, b1.minX) : null;
+    if (st) good = push(st);
+  }
+  if (good === view) return view;
+  // grow back into the space that opened, never taking weight from anything
+  const res = expandAll(good, D, (i, geom, tx, ty, cur) => {
+    const me = cur[i], cand = Object.assign({}, me, { geom, tx, ty });
+    return letterShortfall(i, cand, cur, T, D) <= letterShortfall(i, me, cur, T, D) + 1e-9;
+  });
+  // safety net: if making room broke a rule the layout kept, keep the layout (weights clamp as before)
+  return ruleBreaks(res, D) > ruleBreaks(view, D) ? view : res;
+}
+
+function shapes(placed, P) {
+  const D = derive(P), S = D.S, K = SK_UNIT / S, sc = a => a.map(v => v * K);
+  const weight = weightFn(P, S);
+  const segs = [], boxes = [], byGlyph = [];
+  placed.forEach((c, gi) => {
+    const g = c.geom, list = [];
+    byGlyph.push(list);
+    if (g.diag) { boxes.push({ gi, x0: c.tx, y0: c.ty, x1: c.tx + g.w, y1: c.ty + g.h }); return; }
+    g.segs.forEach((s, si) => {
+      const t = weight(c.spec.seed, si, s.o === 'V' ? 1 : 0);
+      const o = { gi, si, o: s.o, r: s.r + (s.o === 'V' ? c.tx : c.ty), a: s.a + (s.o === 'V' ? c.ty : c.tx), b: s.b + (s.o === 'V' ? c.ty : c.tx), dir: s.dir, t, joins: s.joins, js: s.js, je: s.je, k: 1 };
+      segs.push(o); list.push(o);
+    });
+  });
+  // clamp thickness to the space available (rule 10)
+  for (const s of segs) {
+    let k = 1;
+    const own = byGlyph[s.gi];
+    for (const side of [-1, 1]) {
+      const es = ext(s, side);
+      if (es <= 0) continue;
+      // never grow past the far end of a stroke it joins (keeps a c's mouth open)
+      for (const j of s.joins) {
+        const o = own[j];
+        if (o.o === s.o) continue;
+        const far = side > 0 ? o.b - s.r : s.r - o.a;
+        if (far > 0) { const room = far - GAP_IN; if (es > room) k = Math.min(k, Math.max(0.02, room) / es); }
+      }
+      // every obstacle in the stroke's path counts, not just the nearest
+      const limit = (Dd, F, same) => {
+        if (Dd === Infinity || Dd === 0) return;
+        const room = Dd - (same ? GAP_IN : D.gapOut), need = es + F;
+        if (need > room) k = Math.min(k, Math.max(0.02, room) / need);
+      };
+      for (const o of segs) {
+        if (o === s) continue;
+        if (o.gi === s.gi && s.joins.has(o.si)) continue;
+        if (o.o === s.o) {
+          if ((o.r - s.r) * side > 0 && o.a <= s.b && o.b >= s.a) limit(Math.abs(o.r - s.r), ext(o, -side), o.gi === s.gi);
+        } else if (o.r + ext(o, 1) >= s.a && o.r - ext(o, -1) <= s.b) {
+          // a perpendicular stroke counts if any of its thickness reaches into this stroke's span
+          if (side > 0 && o.a > s.r) limit(o.a - s.r, 0, o.gi === s.gi);
+          else if (side < 0 && o.b < s.r) limit(s.r - o.b, 0, o.gi === s.gi);
+        }
+      }
+      for (const bx of boxes) {
+        const [p0, p1, q0, q1] = s.o === 'V' ? [bx.x0, bx.x1, bx.y0, bx.y1] : [bx.y0, bx.y1, bx.x0, bx.x1];
+        if (q0 <= s.b && q1 >= s.a) {
+          if (side > 0 && p0 > s.r) limit(p0 - s.r, 0, false); else if (side < 0 && p1 < s.r) limit(s.r - p1, 0, false);
+        }
+      }
+    }
+    s.k = k;
+  }
+  for (const s of segs) {
+    s.tf = s.t * s.k;
+    if (s.dir > 0) { s.lo = s.r; s.hi = s.r + s.tf; }
+    else if (s.dir < 0) { s.lo = s.r - s.tf; s.hi = s.r; }
+    else { s.lo = s.r - s.tf / 2; s.hi = s.r + s.tf / 2; }
+  }
+  const out = [];
+  let bb = null;
+  const grow = (x0, y0, x1, y1) => { bb = unionBB(bb, { minX: x0, minY: y0, maxX: x1, maxY: y1 }); };
+  placed.forEach((c, gi) => {
+    const g = c.geom, shp = [];
+    let sk = null;
+    if (g.diag) {
+      // thickness measured across the stroke, so diagonals match the straight strokes optically
+      const L0 = g.lines[0], L1 = g.lines[1];
+      const vert = l => Math.abs(l.y2 - l.y1) / Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
+      const t1 = weight(c.spec.seed, 0, vert(L0)), t2 = weight(c.spec.seed, 1, vert(L1));
+      if (g.mapKey === 'v') {
+        const [L, R] = g.lines;
+        const x0 = L.x1 + c.tx, y0 = L.y1 + c.ty, xm = L.x2 + c.tx, yb = L.y2 + c.ty, x2 = R.x1 + c.tx;
+        // the apex counts as a corner: rounded with the same share and radius range as L-corners
+        const share = P.corners || 0, r0 = Math.min(P.rMin || 0, P.rMax || 0) * S, r1 = Math.max(P.rMin || 0, P.rMax || 0) * S;
+        const Rv = share > 0 && r1 > 0 && u01(hash32(c.spec.seed, 8000)) < share ? r0 + (r1 - r0) * u01(hash32(c.spec.seed, 8100)) : 0;
+        shp.push({ k: 'v', x0, y0, xm, yb, x2, t1, t2, R: Rv });
+        sk = { k: 'v', n: sc([x0, y0, xm, yb, x2, t1, t2, Rv]) };
+        grow(x0, y0, x2, yb);
+      } else {
+        const x0 = c.tx, y0 = c.ty, x1 = c.tx + g.w, y1 = c.ty + g.h, f = Math.hypot(g.w, g.h) / g.h, mw = 0.42 * g.w;
+        const a = Math.min(t1 * f, mw), b = Math.min(t2 * f, mw);
+        shp.push({ k: 'p', p: [x0, y0, x0 + a, y0, x1, y1, x1 - a, y1] });
+        shp.push({ k: 'p', p: [x1 - b, y0, x1, y0, x0 + b, y1, x0, y1] });
+        sk = { k: 'x', n: sc(shp[0].p.concat(shp[1].p)) };
+        grow(x0, y0, x1, y1);
+      }
+    } else {
+      const list = byGlyph[gi];
+      const rects = list.map(s => {
+        let a = s.a, b = s.b;
+        if (s.js >= 0) a = Math.min(a, list[s.js].lo);
+        if (s.je >= 0) b = Math.max(b, list[s.je].hi);
+        return s.o === 'V' ? { x0: s.lo, x1: s.hi, y0: a, y1: b } : { x0: a, x1: b, y0: s.lo, y1: s.hi };
+      });
+      const { cuts, pieces, Rs } = roundCorners(c, list, rects, segs, boxes, P, S);
+      // skeleton: every stroke's rectangle, then every L-corner's radius (0 = square), and how each corner is put together
+      const topo = (g.corners || []).map(cn => { const V = list[cn.v], H = list[cn.h]; return [cn.v, cn.h, H.a === V.r ? 1 : -1, V.a === H.r ? 1 : -1]; });
+      sk = { k: 'b', n: sc(rects.flatMap(r => [r.x0, r.y0, r.x1, r.y1]).concat(Rs)), topo, o: list.map(s => s.o).join(''), jn: list.map(s => [...s.joins]) };
+      list.forEach((s, i) => {
+        let parts = [rects[i]];
+        for (const q of cuts[i]) parts = parts.flatMap(r => subtractRect(r, q));
+        for (const r of parts) { shp.push({ k: 'r', x: r.x0, y: r.y0, w: r.x1 - r.x0, h: r.y1 - r.y0 }); grow(r.x0, r.y0, r.x1, r.y1); }
+      });
+      for (const p of pieces) { shp.push(p); const sq = cornerSquare(p); grow(sq.x0, sq.y0, sq.x1, sq.y1); }
+    }
+    out.push({ id: c.spec.id, ch: c.spec.ch, map: g.mapKey, shapes: shp, sk });
+  });
+  return { glyphs: out, bb, unit: S, K, bbN: bb && { minX: bb.minX * K, minY: bb.minY * K, maxX: bb.maxX * K, maxY: bb.maxY * K } };
+}
+
+const SK_UNIT = 60;  // skeleton units per letter square: divisible by every grain, 1–6
+// The pieces of a glyph drawn from its skeleton. n may be in-between values while animating; with a glyph's own
+// numbers it gives exactly the pieces shapes() made. A corner whose radius is 0 is square, so corners can grow from nothing.
+function skPieces(sk, n) {
+  n = n || sk.n;
+  if (sk.k === 'v') return [{ k: 'v', x0: n[0], y0: n[1], xm: n[2], yb: n[3], x2: n[4], t1: n[5], t2: n[6], R: n[7] }];
+  if (sk.k === 'x') return [{ k: 'p', p: n.slice(0, 8) }, { k: 'p', p: n.slice(8, 16) }];
+  const ns = (n.length - sk.topo.length) / 4, rects = [], cuts = [], corners = [], out = [];
+  for (let i = 0; i < ns; i++) { rects.push({ x0: n[4 * i], y0: n[4 * i + 1], x1: n[4 * i + 2], y1: n[4 * i + 3] }); cuts.push([]); }
+  sk.topo.forEach(([vi, hi, sx, sy], ci) => {
+    const R = n[4 * ns + ci];
+    if (!(R > 1e-4)) return;
+    const V = rects[vi], H = rects[hi];
+    const x = sx > 0 ? V.x0 : V.x1, y = sy > 0 ? H.y0 : H.y1;
+    // while strokes grow (or shrink) in place they may not reach their corner yet: no arc floating in mid-air
+    const gap = Math.max(0, sy > 0 ? V.y0 - y : y - V.y1, sx > 0 ? H.x0 - x : x - H.x1);
+    // in motion a stroke can run past its corner for a moment; the rounding fades as it does, and trims what's past it
+    const ovV = Math.max(0, sy > 0 ? y - V.y0 : V.y1 - y), ovH = Math.max(0, sx > 0 ? x - H.x0 : H.x1 - x);
+    const Rr = Math.min(R - 2 * gap - 4 * Math.max(ovV, ovH), V.y1 - V.y0, H.x1 - H.x0);
+    if (!(Rr > 1e-4)) return;
+    if (ovV > 0) { if (sy > 0) V.y0 = y; else V.y1 = y; }
+    if (ovH > 0) { if (sx > 0) H.x0 = x; else H.x1 = x; }
+    const p = { k: 'c', x, y, sx, sy, R: Rr, tv: V.x1 - V.x0, th: H.y1 - H.y0 };
+    const sq = cornerSquare(p);
+    cuts[vi].push(sq); cuts[hi].push(sq); corners.push(p);
+  });
+  rects.forEach((r, i) => {
+    let parts = [r];
+    for (const q of cuts[i]) parts = parts.flatMap(x => subtractRect(x, q));
+    for (const q of parts) out.push({ k: 'r', x: q.x0, y: q.y0, w: Math.max(0, q.x1 - q.x0), h: Math.max(0, q.y1 - q.y0) });
+  });
+  return out.concat(corners);
+}
+const skPath = (sk, n) => skPieces(sk, n).map(piecePath).join('');
+// One layout job from the page. Still: { specs, P } on the 'live' composer. Keyframes: { keys: [{ slot, specs, P }] },
+// each on its own composer. Every keyframe is laid out on its own, from its own settings and seeds only, so it looks
+// exactly like the still it would be (v21 held later keyframes to the first one's maps, which changed their layouts).
+function solveJob(m, C) {
+  const run = (slot, specs, P) => {
+    const comp = C(slot), v = comp.update(specs, P), pk = JSON.stringify(P);
+    if (comp._v !== v || comp._pk !== pk) { comp._v = v; comp._pk = pk; comp._sh = shapes(v, P); }
+    return comp._sh;
+  };
+  if (!m.keys) return { live: run('live', m.specs, m.P) };
+  return { keys: m.keys.map(k => ({ slot: k.slot, shapes: run(k.slot, k.specs, k.P) })) };
+}
+
+// The same letter with different maps (say a and its alternate A), as skeletons that can morph into one another.
+// items: [{ sk, n }], all of kind 'b'. Each stroke pairs with the nearest unpaired stroke of the same direction,
+// measured within each glyph's own box. A stroke with no partner shrinks to a point where it sat (or grows from one).
+// A corner keeps its radius where both its strokes and the join carry over, and goes square where they don't.
+// Returns one skeleton shape and a vector per item; each vector draws exactly what its item drew.
+function skStrokes(sk, n) {
+  const ns = (n.length - sk.topo.length) / 4, list = [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < 4 * ns; i += 4) { x0 = Math.min(x0, n[i], n[i + 2]); x1 = Math.max(x1, n[i], n[i + 2]); y0 = Math.min(y0, n[i + 1], n[i + 3]); y1 = Math.max(y1, n[i + 1], n[i + 3]); }
+  const bw = Math.max(1e-6, x1 - x0), bh = Math.max(1e-6, y1 - y0);
+  for (let i = 0; i < ns; i++) {
+    const r = n.slice(4 * i, 4 * i + 4), o = sk.o[i];
+    list.push({ o, r, cx: ((r[0] + r[2]) / 2 - x0) / bw, cy: ((r[1] + r[3]) / 2 - y0) / bh, len: o === 'H' ? (r[2] - r[0]) / bw : (r[3] - r[1]) / bh });
+  }
+  return { list, box: [x0, y0, bw, bh], ns };
+}
+function skCombine(items) {
+  const slots = [], geo = items.map(it => skStrokes(it.sk, it.n)), bySig = new Map();
+  const assign = items.map((it, k) => {
+    const sig = it.sk.o + '|' + it.sk.topo.join(';');
+    if (bySig.has(sig)) return bySig.get(sig);
+    const g = geo[k].list, map = g.map(() => -1), used = new Set(), pairs = [];
+    g.forEach((s, i) => slots.forEach((sl, j) => {
+      if (sl.o === s.o) pairs.push([Math.abs(s.cx - sl.ref.cx) + Math.abs(s.cy - sl.ref.cy) + 0.5 * Math.abs(s.len - sl.ref.len), i, j]);
+    }));
+    pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    for (const [, i, j] of pairs) if (map[i] < 0 && !used.has(j)) { map[i] = j; used.add(j); }
+    g.forEach((s, i) => { if (map[i] < 0) { map[i] = slots.length; slots.push({ o: s.o, ref: s }); } });
+    bySig.set(sig, map);
+    return map;
+  });
+  const cornerAt = new Map(), topo = [];
+  items.forEach((it, k) => it.sk.topo.forEach(([vi, hi, sx, sy]) => {
+    const key = [assign[k][vi], assign[k][hi], sx, sy].join();
+    if (!cornerAt.has(key)) { cornerAt.set(key, topo.length); topo.push([assign[k][vi], assign[k][hi], sx, sy]); }
+  }));
+  const S = slots.length, heres = [], cornersHere = [];
+  const vecs = items.map((it, k) => {
+    const g = geo[k], v = new Array(4 * S + topo.length).fill(0), here = new Array(S).fill(false);
+    heres.push(here);
+    g.list.forEach((s, i) => { const j = assign[k][i]; for (let q = 0; q < 4; q++) v[4 * j + q] = s.r[q]; here[j] = true; });
+    const [bx, by, bw, bh] = g.box;
+    for (let j = 0; j < S; j++) if (!here[j]) {   // absent here: a point where the stroke sits in its own map, in this glyph's box
+      const r = slots[j].ref, px = bx + r.cx * bw, py = by + r.cy * bh;
+      v[4 * j] = v[4 * j + 2] = px; v[4 * j + 1] = v[4 * j + 3] = py;
+    }
+    const ch = new Array(topo.length).fill(false);
+    it.sk.topo.forEach(([vi, hi, sx, sy], ci) => { const c = cornerAt.get([assign[k][vi], assign[k][hi], sx, sy].join()); v[4 * S + c] = it.n[4 * g.ns + ci]; ch[c] = true; });
+    cornersHere.push(ch);
+    return v;
+  });
+  const edges = items.map((it, k) => {
+    const out = [];
+    (it.sk.jn || []).forEach((js, i) => js.forEach(j => { if (i < j) out.push([assign[k][i], assign[k][j]]); }));
+    return out;
+  });
+  return { sk: { k: 'b', o: slots.map(s => s.o).join(''), topo, n: vecs[0] }, vecs, here: heres, edges, corners: cornersHere };
+}
+
+// The separators typed between two letters → the kind of break
+function breakOf(sep) {
+  if (!sep) return null;
+  if (/\/\s*\//.test(sep)) return 'lh';
+  if (sep.indexOf('/') >= 0) return 'ls';
+  if (/\s\s/.test(sep)) return 'wh';
+  return 'ws';
+}
+// text → specs-in-waiting: [{ch, i (index in text), brk}]
+function parse(text) {
+  const out = []; let sep = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i].toLowerCase();
+    if (!CHARS[ch]) { sep += text[i]; continue; }
+    out.push({ ch, i, brk: out.length ? breakOf(sep) : null });
+    sep = '';
+  }
+  return out;
+}
+// A lone glyph from a named map, with no layout and no fill: for specimens on the about page.
+function specimen(mapKey, seed, P) {
+  const g = instantiate(mapKey, mulberry32(hash32(seed, 100)), P.stretch, derive(P).S, false);
+  if (!g) return null;
+  const c = finalize({ geom: g, tx: 0, ty: 0, spec: { id: 'spec', ch: mapKey, seed, m: { line: 0, word: 0, hw: 0, hl: 0 } } });
+  return shapes(makeRoom([c], derive(P), P, false), P);
+}
+
+const API = { Composer, parse, breakOf, shapes, specimen, piecePath, cornerPath, rectPath, polyPath, vPath, skPieces, skPath, skCombine, solveJob, SK_UNIT, CHARS, MAPS, derive, supported: ch => !!CHARS[ch] };
+if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PT = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = $('art'), input = $('text');
+
+  /* ---- text → glyph specs, with a seed per typed character ---- */
+  let items = [], idn = 0;
+  const rnd32 = () => (window.crypto && crypto.getRandomValues) ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4294967296);
+  function syncItems(next) {
+    const prev = items.map(i => i.c).join('');
+    let p = 0;
+    while (p < prev.length && p < next.length && prev[p] === next[p]) p++;
+    let s = 0;
+    while (s < prev.length - p && s < next.length - p && prev[prev.length - 1 - s] === next[next.length - 1 - s]) s++;
+    const mid = next.slice(p, next.length - s).split('').map(c => ({ c, id: 'c' + (idn++), seed: rnd32() }));
+    items = items.slice(0, p).concat(mid, items.slice(items.length - s));
+  }
+  // breaks: space = interleaved word break, two spaces = clean word break, / = interleaved new line, // = clean new line
+  function specsFrom(list) {
+    const out = []; let sep = '';
+    for (const it of list) {
+      const ch = it.c.toLowerCase();
+      if (!PT.supported(ch)) { sep += it.c; continue; }
+      out.push({ id: it.id, ch, seed: it.seed, brk: out.length ? PT.breakOf(sep) : null });
+      sep = '';
+    }
+    return out;
+  }
+  const specs = () => specsFrom(items);
+  // In motion, editing a keyframe's text keeps its letters: letters still in the text keep their identity and seed,
+  // and a letter retyped that the keyframe had when it was selected comes back as itself (so selecting "chaos" and
+  // typing "champ" keeps c, h and a). Matching is in order (longest common subsequence), ignoring case.
+  let editBase = [];
+  function lcsPairs(a, b) {
+    const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const out = [];
+    for (let i = 0, j = 0; i < n && j < m;) { if (a[i] === b[j]) { out.push([i, j]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    return out;
+  }
+  const low = c => c.toLowerCase();
+  function syncItemsKeeping(next) {
+    const chars = next.split(''), out = chars.map(() => null);
+    for (const [i, j] of lcsPairs(items.map(it => low(it.c)), chars.map(low))) out[j] = items[i];
+    const used = new Set(out.filter(Boolean).map(it => it.id)), gone = editBase.filter(it => !used.has(it.id));
+    const free = out.map((it, j) => it ? -1 : j).filter(j => j >= 0);
+    for (const [g, k] of lcsPairs(gone.map(it => low(it.c)), free.map(j => low(chars[j])))) out[free[k]] = gone[g];
+    items = out.map((it, j) => it ? { c: chars[j], id: it.id, seed: it.seed } : { c: chars[j], id: 'c' + (idn++), seed: rnd32() });
+  }
+  const textOf = list => list.map(it => it.c).join('');
+  const copyItems = list => list.map(it => ({ c: it.c, id: it.id, seed: it.seed }));
+
+  /* ---- colour: one slider, two colours ----
+     OKLCH (perceptual, so the flow looks even), mapped into sRGB. Both hues run backwards from coral: the paper twice
+     round the wheel, the ink four times. Ink and paper are opposite hues at both ends and at the centre, where their
+     lightness meets, and share a hue at the quarter points, where there is plenty of lightness between them. Dark inks
+     open in crimson, purple and blue; light inks close in yellow and peach. Lightness follows curves that are steep at
+     the ends, so black and white tip straight into colour, and gentle through the middle, at a set slope that keeps
+     the two colours apart without a jump. Each curve's halves meet at that slope. */
+  const PAL = { h0: 25, inkTurns: -4, paperTurns: -2,
+    ink:   { mid: 0.65, slope: 0.5, a0: 1.48, a1: 1.35, c: 0.17, ca: 1.52 },
+    paper: { mid: 0.65, slope: 0.6, a0: 1.30, a1: 1.40, c: 0.12, ca: 1.40 } };
+  const tanEase = (x, a) => Math.tan(a * x) / Math.tan(a);  // 0 → 1: shallow start, steep finish
+  function ramp(t, v0, k, v1) {  // v0 at t = 0, k.mid at the centre, v1 at t = 1
+    const u = 2 * t - 1, x = Math.abs(u), a = u < 0 ? k.a0 : k.a1, v = u < 0 ? v0 : v1;
+    const g = a / Math.tan(a), w = Math.min(1, Math.max(0, (k.slope / 2 / Math.abs(v - k.mid) - g) / (1 - g)));  // straight-line share that sets the middle slope
+    return k.mid + (v - k.mid) * (w * x + (1 - w) * tanEase(x, a));
+  }
+  const chroma = (t, k) => k.c * (1 - tanEase(Math.abs(2 * t - 1), k.ca));
+  function oklchLin(L, C, h) {
+    const r = h * Math.PI / 180, a = C * Math.cos(r), b = C * Math.sin(r);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * mm + 1.7076147010 * s];
+  }
+  const inGamut = c => c.every(v => v >= -1e-4 && v <= 1.0001);
+  function oklchHex(L, C, h) {
+    L = Math.min(1, Math.max(0, L)); C = Math.max(0, C);
+    let c = oklchLin(L, C, h);
+    if (!inGamut(c)) { let lo = 0, hi = C; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (inGamut(oklchLin(L, mid, h))) lo = mid; else hi = mid; } c = oklchLin(L, lo, h); }
+    const enc = v => { v = Math.min(1, Math.max(0, v)); v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; return Math.round(v * 255).toString(16).padStart(2, '0'); };
+    return '#' + c.map(enc).join('');
+  }
+  const COLOURS = { ink: '#000000', paper: '#ffffff' };
+  // a slider position → ink and paper as OKLCH [L, C, h]. The ends are exact black and white.
+  function colourAt(v) {
+    const t = v / 1000, wrap = h => (h % 360 + 360) % 360;
+    const ink = [ramp(t, 0, PAL.ink, 1), chroma(t, PAL.ink), wrap(PAL.h0 + 360 * PAL.inkTurns * t)];
+    const paper = [ramp(t, 1, PAL.paper, 0), chroma(t, PAL.paper), wrap(PAL.h0 + 180 + 360 * PAL.paperTurns * t)];
+    if (t <= 0) { ink[0] = 0; ink[1] = 0; paper[0] = 1; paper[1] = 0; }
+    if (t >= 1) { ink[0] = 1; ink[1] = 0; paper[0] = 0; paper[1] = 0; }
+    return { ink, paper };
+  }
+  // the whole page, controls included, in just these two colours
+  function setColours(ink, paper) {
+    COLOURS.ink = oklchHex(ink[0], ink[1], ink[2]); COLOURS.paper = oklchHex(paper[0], paper[1], paper[2]);
+    const root = document.documentElement.style;
+    root.setProperty('--ink', COLOURS.ink); root.setProperty('--paper', COLOURS.paper);
+    root.setProperty('color-scheme', paper[0] < ink[0] ? 'dark' : 'light');
+  }
+  function applyColour() { const c = colourAt(+$('colour').value); setColours(c.ink, c.paper); }
+
+  /* ---- controls ---- */
+  const wmap = v => 0.02 * Math.pow(150, v / 1000);  // stroke thickness in letter squares, 0.02 … 3
+  const even = () => $('even').checked;
+  const rmap = v => 2.5 * Math.pow(v / 1000, 2);       // corner radius in letter squares, 0 … 2.5
+  // settings are raw slider positions, as in the recipe
+  function params(s) {
+    s = s || readSettings();
+    const a = wmap(s.weight), r = rmap(s.radius);
+    return {
+      wMin: a, wMax: s.weightEven ? a : wmap(s.weightMax),
+      rMin: r, rMax: s.radiusEven ? r : rmap(s.radiusMax), corners: s.corners / 1000,
+      contrast: Math.abs(s.stress) < 60 ? 0 : s.stress / 1000,
+      stretch: s.stretch / 1000, density: s.density / 1000, shape: s.shape / 1000,
+      grain: s.grain,
+    };
+  }
+
+  /* layout runs in a worker so sliders stay smooth; falls back to this thread */
+  const WORKER = 'const comps = new Map(), C = k => { let c = comps.get(k); if (!c) comps.set(k, c = new PT.Composer()); return c; };\n' +
+    'onmessage = e => { const m = e.data; try { if (m.keep) for (const k of [...comps.keys()]) if (k !== "live" && !m.keep.includes(k)) comps.delete(k);' +
+    ' postMessage({ seq: m.seq, out: PT.solveJob(m, C) }); }' +
+    ' catch (err) { postMessage({ seq: m.seq, error: String(err && err.message || err) }); } };';
+  const comps = new Map(), localC = k => { let c = comps.get(k); if (!c) comps.set(k, c = new PT.Composer()); return c; };
+  let worker = null, busy = false, pending = null, lastReq = null, seq = 0, raf = 0, last = null;
+  try {
+    const src = document.getElementById('engine-js').textContent;
+    worker = new Worker(URL.createObjectURL(new Blob([src, '\n', WORKER], { type: 'text/javascript' })));
+    worker.onmessage = e => { busy = false; if (e.data.out) solved(e.data.out, e.data.seq); pump(); };
+    worker.onerror = () => { worker = null; busy = false; if (!pending) pending = lastReq; schedule(); };
+  } catch (e) { worker = null; }
+  function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; pending = Object.assign(job(), { seq: ++seq }); pump(); }); }
+  // still: the controls. Motion: every keyframe, first one first.
+  function job() {
+    if (!motion.open) return { specs: specs(), P: params() };
+    storeSelected();
+    return { keys: motion.keys.map(k => ({ slot: k.id, specs: specsFrom(k.items), P: params(k.settings) })), keep: motion.keys.map(k => k.id) };
+  }
+  function pump() {
+    if (!pending) return;
+    const r = pending;
+    if (worker) { if (busy) return; busy = true; pending = null; lastReq = r; worker.postMessage(r); return; }
+    pending = null;
+    solved(PT.solveJob(r, localC), r.seq);
+  }
+  let keysSolved = null;
+  const waiters = [];
+  const keysCurrent = () => !!(motion.open && keysSolved && keysSolved.seq === seq && !raf && !pending && !busy);
+  function whenSolved() { return new Promise(res => { if (keysCurrent()) res(); else { waiters.push(res); schedule(); } }); }
+  function solved(out, s) {
+    if (out.live) { if (motion.open) return; last = out.live; animateTo(last, viewOf(last.bbN, last.K)); return; }
+    if (!motion.open || !out.keys) return;
+    keysSolved = { seq: s, by: new Map(out.keys.map(k => [k.slot, k.shapes])) };
+    const sel = motion.sel && keysSolved.by.get(motion.sel.id);
+    if (sel) last = sel;
+    if (!play.on && !rec && last) animateTo(last, viewOf(last.bbN, last.K));
+    if (keysCurrent()) while (waiters.length) waiters.shift()();
+  }
+
+  /* ---- drawing, with a short tween between layouts ---- */
+  const shown = new Map();
+  let vbCur = null, anim = null, rafA = 0;
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Each glyph is drawn from its skeleton (strokes, then corner radii; 0 = square), in units of 1/60 square at any grain.
+  // Two layouts of a letter with the same map have skeletons of the same shape, so they morph number by number.
+  const sameTopo = (a, b) => a.k === b.k && a.n.length === b.n.length && (a.k !== 'b' || a.topo.join() === b.topo.join());
+  function viewOf(bb, pad) {
+    if (!bb) return null;
+    const w = bb.maxX - bb.minX, h = bb.maxY - bb.minY, m = Math.max(w, h) * 0.1 + pad;
+    return [bb.minX - m, bb.minY - m, w + 2 * m, h + 2 * m];
+  }
+  function animateTo(t, vbTo) {
+    const seen = new Set();
+    for (const gl of t.glyphs) {
+      seen.add(gl.id);
+      let e = shown.get(gl.id);
+      if (e && !sameTopo(e.sk, gl.sk) && e.sk.k === 'b' && gl.sk.k === 'b') {
+        // a letter whose map changed: its strokes slide, grow and shrink into the new map, then it becomes exactly that
+        const c = PT.skCombine([{ sk: e.sk, n: e.cur }, { sk: gl.sk, n: gl.sk.n }]);
+        e.sk = c.sk; e.cur = c.vecs[0]; e.from = c.vecs[0].slice(); e.to = c.vecs[1]; e.final = gl.sk; e.opFrom = e.op;
+        continue;
+      }
+      if (!e || !sameTopo(e.sk, gl.sk)) {
+        // a new glyph fades in; a v that changed to its u cup (or back) swaps in place
+        const op = e ? (e.op == null ? 1 : e.op) : 0;
+        if (e) e.g.remove();
+        const g = svg.appendChild(document.createElementNS(NS, 'path'));
+        e = { g, sk: gl.sk, cur: gl.sk.n.slice(), op };
+        shown.set(gl.id, e);
+      }
+      e.sk = gl.sk; e.final = null;
+      e.from = e.cur.slice();
+      e.to = gl.sk.n;
+      e.opFrom = e.op;
+    }
+    for (const [id, e] of shown) if (!seen.has(id)) { e.g.remove(); shown.delete(id); }
+    anim = { t0: performance.now(), vbFrom: vbCur || vbTo, vbTo };
+    if (!rafA) rafA = requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
+    rafA = 0;
+    if (play.on || rec || !anim) return;   // playback and recording draw for themselves
+    const dur = reduce ? 0 : 220;
+    const k = dur ? Math.min(1, Math.max(0, (now - anim.t0) / dur)) : 1;   // a frame can be stamped just before the tween began
+    const ease = 1 - Math.pow(1 - k, 3);
+    for (const e of shown.values()) {
+      const a = e.from, b = e.to, c = e.cur;
+      for (let j = 0; j < b.length; j++) c[j] = k >= 1 ? b[j] : a[j] + (b[j] - a[j]) * ease;  // land exactly
+      if (k >= 1 && e.final) { e.sk = e.final; e.cur = e.final.n.slice(); e.final = null; }
+      e.g.setAttribute('d', PT.skPath(e.sk, e.cur));
+      e.op = e.opFrom + (1 - e.opFrom) * ease;
+      e.g.style.opacity = e.op >= 1 ? '' : e.op;
+    }
+    if (anim.vbTo) {
+      vbCur = anim.vbFrom.map((v, i) => v + (anim.vbTo[i] - v) * ease);
+      svg.setAttribute('viewBox', vbCur.join(' '));
+    } else { vbCur = null; svg.removeAttribute('viewBox'); }
+    if (k < 1) rafA = requestAnimationFrame(frame);
+  }
+
+  /* ---- recipe: everything needed to rebuild a composition, carried inside exported files ----
+     The layout is a pure function of the text, each letter's seed and the settings, so nothing else is stored.
+     Reading is forgiving, so files survive controls being added or removed: unknown keys are ignored, missing ones
+     fall back to the control's default, numbers are clamped to the control's range, values of the wrong type are
+     ignored. A higher "recipe" number is still read for whatever it shares with this version. */
+  const TOOL = 'reductive structural typography', VERSION = 'v32', AUTHOR = 'Chris Kirby', SOURCE = '';
+  const RECIPE_KEY = 'rst-recipe', RECIPE_NS = 'urn:reductive-structural-typography:recipe';
+  const SETTINGS = {  // recipe key → [control id, kind]
+    weight: ['wmin', 'range'], weightMax: ['wmax', 'range'], weightEven: ['even', 'check'],
+    stress: ['stress', 'range'], corners: ['corners', 'range'],
+    radius: ['rmin', 'range'], radiusMax: ['rmax', 'range'], radiusEven: ['reven', 'check'],
+    stretch: ['stretch', 'range'], density: ['density', 'range'], shape: ['shape', 'range'], grain: ['grain', 'range'],
+    colour: ['colour', 'range'],
+  };
+  function readSettings() {
+    const s = {};
+    for (const [k, [id, kind]] of Object.entries(SETTINGS)) s[k] = kind === 'check' ? $(id).checked : +$(id).value;
+    return s;
+  }
+  // forgiving: unknown keys are ignored; missing or wrong-typed values take the control's default; numbers are clamped and stepped
+  function cleanSettings(src) {
+    const s = src && typeof src === 'object' && !Array.isArray(src) ? src : {}, out = {};
+    for (const [k, [id, kind]] of Object.entries(SETTINGS)) {
+      const el = $(id), v = s[k];
+      if (kind === 'check') { out[k] = typeof v === 'boolean' ? v : el.defaultChecked; continue; }
+      const lo = +el.min, hi = +el.max, step = +el.step || 1;
+      const n = typeof v === 'number' && isFinite(v) ? v : +el.defaultValue;
+      out[k] = Math.min(hi, Math.max(lo, Math.round(n / step) * step));
+    }
+    return out;
+  }
+  function writeSettings(s) {
+    for (const [k, [id, kind]] of Object.entries(SETTINGS)) { if (kind === 'check') $(id).checked = s[k]; else $(id).value = s[k]; }
+    $('dual').classList.toggle('even', even()); $('rdual').classList.toggle('even', $('reven').checked);
+    applyColour(); gate();
+  }
+  const validSeed = v => Number.isInteger(v) && v >= 0 && v <= 0xffffffff;
+  const drawnItems = () => items.filter(it => PT.supported(it.c.toLowerCase()));
+  function makeRecipe() {
+    const r = { recipe: 2, text: input.value, seeds: specs().map(s => s.seed), settings: readSettings() };
+    if (motion.keys.length > 1) {
+      storeSelected();
+      // ids: the same number in two keyframes is the same letter, so it travels rather than growing in anew
+      const uid = new Map(), uidOf = id => { if (!uid.has(id)) uid.set(id, uid.size); return uid.get(id); };
+      r.motion = { open: motion.open, loop: $('loop').checked, length: +$('length').value, selected: motion.keys.indexOf(motion.sel),
+        keys: motion.keys.map(k => {
+          const dk = k.items.filter(it => PT.supported(it.c.toLowerCase()));
+          return { t: +k.t.toFixed(4), settings: Object.assign({}, k.settings), text: textOf(k.items), seeds: dk.map(it => it.seed >>> 0), ids: dk.map(it => uidOf(it.id)) };
+        }) };
+    }
+    return r;
+  }
+  // recipe 1 (up to v30): shape was a target on a different scale. Translated to the slider position with the same proportions.
+  function shapeFrom1(v) {
+    const s = Math.min(1, Math.max(0, v / 1000)), A = s >= 0.5 ? 1 + (s - 0.5) * 18 : 1 / (1 + (0.5 - s) * 4);
+    return Math.round(1000 * Math.min(1, Math.max(0, 0.5 + Math.log(A) / (2 * Math.log(A >= 1 ? 10 : 4)))));
+  }
+  function applyRecipe(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return false;
+    if (!(r.recipe >= 2)) {
+      const fix = s => s && typeof s === 'object' && typeof s.shape === 'number' && isFinite(s.shape) ? Object.assign({}, s, { shape: shapeFrom1(s.shape) }) : s;
+      r = Object.assign({}, r, { settings: fix(r.settings) });
+      if (r.motion && typeof r.motion === 'object' && Array.isArray(r.motion.keys)) r.motion = Object.assign({}, r.motion, { keys: r.motion.keys.map(k => k && typeof k === 'object' ? Object.assign({}, k, { settings: fix(k.settings) }) : k) });
+    }
+    stopPlay(); cancelRec();
+    const text = typeof r.text === 'string' ? r.text.slice(0, 500) : input.defaultValue;
+    input.value = text; items = []; syncItems(text);
+    const drawn = drawnItems();
+    if (Array.isArray(r.seeds)) drawn.forEach((it, i) => { if (validSeed(r.seeds[i])) it.seed = r.seeds[i]; });  // one per drawn letter
+    writeSettings(cleanSettings(r.settings));
+    // keyframes, if any: each with its own text, settings and seeds (before v28 the text was shared: a key without
+    // text takes the top-level text, and its letters are matched by position)
+    const m = r.motion && typeof r.motion === 'object' && !Array.isArray(r.motion) ? r.motion : null;
+    const ks = [], byUid = new Map();
+    if (m && Array.isArray(m.keys)) for (const k of m.keys.slice(0, MAXK)) {
+      if (!k || typeof k !== 'object' || Array.isArray(k)) continue;
+      const own = typeof k.text === 'string', ktext = own ? k.text.slice(0, 500) : text, used = new Set();
+      let di = 0;
+      const list = ktext.split('').map(c => {
+        const it = { c, id: 'c' + (idn++), seed: rnd32() };
+        if (!PT.supported(c.toLowerCase())) return it;
+        const i = di++, u = own ? (Array.isArray(k.ids) ? k.ids[i] : undefined) : i;
+        if (Number.isInteger(u) && u >= 0) { const id = byUid.get(u); if (id && !used.has(id)) it.id = id; else if (!id) byUid.set(u, it.id); }
+        used.add(it.id);
+        const v = Array.isArray(k.seeds) ? k.seeds[i] : null;
+        it.seed = validSeed(v) ? v : (!own && drawn[i] ? drawn[i].seed : it.seed);
+        return it;
+      });
+      ks.push({ id: 'k' + (kid++), t: typeof k.t === 'number' && isFinite(k.t) ? Math.min(1, Math.max(0, k.t)) : null, settings: cleanSettings(k.settings), items: list });
+    }
+    motion.open = false; $('motion').hidden = true; $('acts-motion').setAttribute('aria-pressed', 'false');
+    if (ks.length > 1) {
+      ks.forEach((k, i) => { if (k.t === null) k.t = i / ks.length; });
+      ks.sort((a, b) => a.t - b.t); ks[0].t = 0;
+      motion.keys = ks;
+      $('loop').checked = typeof m.loop === 'boolean' ? m.loop : true;
+      const L = $('length'), lv = typeof m.length === 'number' && isFinite(m.length) ? m.length : +L.defaultValue;
+      L.value = Math.min(+L.max, Math.max(+L.min, Math.round(lv)));
+      motion.sel = ks[Number.isInteger(m.selected) && m.selected >= 0 && m.selected < ks.length ? m.selected : 0];
+      if (m.open !== false) { setOpen(true, true); loadKey(motion.sel); }
+    } else { motion.keys = []; motion.sel = null; }
+    renderTimeline();
+    schedule();
+    return true;
+  }
+  const parseJson = t => { try { const o = JSON.parse(t); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } };
+
+  /* ---- motion ----
+     A keyframe is its own text plus every setting and every letter's seed (v28; before, the text was shared). A copied
+     keyframe keeps its letters' identities, so a letter present in two keyframes travels between them; one that isn't
+     grows in or shrinks away. The line is the whole video: keyframes
+     sit on it as positions, so changing the length stretches everything and adding one never retimes the others.
+     The first keyframe is pinned to the start. After the last one the video holds, or with loop on travels back to
+     the first (the hollow mark at the end). The controls edit the selected keyframe, live. */
+  const MAXK = 12;
+  const motion = { open: false, keys: [], sel: null };
+  let kid = 0;
+  const lengthSecs = () => { const s = Math.pow(30, +$('length').value / 1000); return s < 10 ? Math.round(s * 10) / 10 : Math.round(s); };
+  // the text box and the controls edit the selected keyframe
+  function storeSelected() {
+    if (!motion.open || !motion.sel) return;
+    motion.sel.settings = readSettings(); motion.sel.items = copyItems(items);
+  }
+  function loadKey(k) {
+    motion.sel = k;
+    writeSettings(k.settings);
+    items = copyItems(k.items); editBase = copyItems(items);
+    if (input.value !== textOf(items)) input.value = textOf(items);
+    renderTimeline(); schedule();
+  }
+  // open: what's on screen becomes the selected keyframe (or the first one). fromFile: the keyframes are already set.
+  function setOpen(on, fromFile) {
+    if (on === motion.open) return;
+    stopPlay(); cancelRec();
+    motion.open = on;
+    if (on && !fromFile) {
+      if (!motion.keys.length) { motion.sel = { id: 'k' + (kid++), t: 0, settings: readSettings(), items: copyItems(items) }; motion.keys = [motion.sel]; }
+      else storeSelected();
+      editBase = copyItems(items);
+    }
+    $('motion').hidden = !on; $('acts-motion').setAttribute('aria-pressed', String(on));
+    keysSolved = null;
+    renderTimeline(); schedule();
+  }
+  function addKey() {
+    if (motion.keys.length >= MAXK) return;
+    stopPlay(); storeSelected();
+    const ks = motion.keys, i = ks.indexOf(motion.sel), next = ks[i + 1];
+    const k = { id: 'k' + (kid++), t: (motion.sel.t + (next ? next.t : 1)) / 2, settings: Object.assign({}, motion.sel.settings), items: copyItems(motion.sel.items) };
+    ks.splice(i + 1, 0, k); motion.sel = k; editBase = copyItems(k.items);
+    renderTimeline(); schedule();
+    const b = tl.querySelector('[data-id="' + k.id + '"]'); if (b) b.focus({ preventScroll: true });
+  }
+  function delKey() {
+    const ks = motion.keys;
+    if (ks.length < 2) return;
+    stopPlay();
+    const i = ks.indexOf(motion.sel);
+    ks.splice(i, 1);
+    if (i === 0) ks[0].t = 0;       // the next one moves to the start
+    loadKey(ks[Math.max(0, i - 1)]);
+  }
+  function sortKeys() { motion.keys.sort((a, b) => a.t - b.t); }
+
+  // the timeline: marks are reused, so focus and dragging survive a redraw
+  const tl = $('tl'), marks = new Map();
+  const at = t => 'calc(' + t + ' * (100% - 9px))';
+  function renderTimeline() {
+    const ks = motion.keys, n = ks.length, loop = $('loop').checked;
+    const live = new Set();
+    ks.forEach((k, i) => {
+      let b = marks.get(k.id);
+      if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'key'; b.dataset.id = k.id; tl.appendChild(b); marks.set(k.id, b); }
+      live.add(k.id);
+      b.style.left = at(k.t);
+      b.classList.toggle('on', k === motion.sel); b.classList.toggle('first', i === 0);
+      b.title = i === 0 ? 'first keyframe · always at the start' : 'keyframe · drag to move it in time';
+      b.setAttribute('aria-label', 'Keyframe ' + (i + 1) + ' of ' + n); b.setAttribute('aria-pressed', String(k === motion.sel));
+    });
+    for (const [id, b] of marks) if (!live.has(id)) { b.remove(); marks.delete(id); }
+    let g = tl.querySelector('.ghost');
+    if (loop && n > 1) {
+      if (!g) { g = document.createElement('span'); g.className = 'key ghost'; g.title = 'the first keyframe, coming round again'; tl.appendChild(g); }
+      g.style.left = at(1);
+    } else if (g) g.remove();
+    $('kdel').hidden = n < 2; $('play').hidden = n < 2; $('kadd').hidden = n >= MAXK; $('loop-tog').hidden = n < 2;
+    $('save-video').hidden = !(motion.open && n > 1);
+    $('length-val').textContent = lengthSecs() + ' s';
+    $('length-ctl').title = 'length of the whole video · 1 s to 30 s';
+  }
+  let drag = null;
+  tl.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.key');
+    if (!b || b.classList.contains('ghost') || e.button > 0) return;
+    const k = motion.keys.find(x => x.id === b.dataset.id);
+    if (!k) return;
+    e.preventDefault(); b.focus({ preventScroll: true });
+    if (k !== motion.sel) { stopPlay(); cancelRec(); storeSelected(); loadKey(k); }
+    if (k === motion.keys[0] || rec) return;   // the first keyframe stays at the start
+    drag = { k, id: e.pointerId }; tl.setPointerCapture(e.pointerId); tl.classList.add('dragging');
+  });
+  const moveKey = (k, t) => {
+    k.t = Math.min(1, Math.max(0.005, t));
+    sortKeys(); renderTimeline();
+    if (play.on) retrack();
+  };
+  tl.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const r = tl.getBoundingClientRect();
+    moveKey(drag.k, (e.clientX - r.left - 4.5) / Math.max(1, r.width - 9));
+  });
+  const endDrag = e => { if (drag && e.pointerId === drag.id) { drag = null; tl.classList.remove('dragging'); } };
+  tl.addEventListener('pointerup', endDrag); tl.addEventListener('pointercancel', endDrag);
+  tl.addEventListener('click', e => { const b = e.target.closest('.key'); const k = b && motion.keys.find(x => x.id === b.dataset.id); if (k && k !== motion.sel) { stopPlay(); storeSelected(); loadKey(k); } });
+  tl.addEventListener('keydown', e => {
+    const b = e.target.closest('.key'), k = b && motion.keys.find(x => x.id === b.dataset.id);
+    if (!k || rec) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (k !== motion.sel) loadKey(k); delKey(); return; }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && k !== motion.keys[0]) {
+      e.preventDefault(); if (k !== motion.sel) { storeSelected(); loadKey(k); }
+      moveKey(k, k.t + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 0.1 : 0.01));
+    }
+  });
+
+  /* playback: one smooth curve through every keyframe, value by value. It never overshoots (Steffen's monotone cubic):
+     a value still heading the same way flows straight through a keyframe; one that turns around slows to turn; two equal
+     keyframes in a row hold still. Without loop it starts from rest and settles on the last keyframe; with loop the curve
+     wraps, so the loop point is as smooth as anywhere else. */
+  function tangents(ts, vs, cyclic) {
+    const n = ts.length, m = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let h0, h1, s0, s1;
+      if (i > 0 && i < n - 1) { h0 = ts[i] - ts[i - 1]; h1 = ts[i + 1] - ts[i]; s0 = (vs[i] - vs[i - 1]) / h0; s1 = (vs[i + 1] - vs[i]) / h1; }
+      else if (cyclic && n > 2) {   // the first and closing points are the same moment, one loop apart
+        h0 = ts[n - 1] - ts[n - 2]; h1 = ts[1] - ts[0]; s0 = (vs[n - 1] - vs[n - 2]) / h0; s1 = (vs[1] - vs[0]) / h1;
+      } else continue;
+      if (!(h0 > 1e-9 && h1 > 1e-9)) continue;
+      m[i] = (Math.sign(s0) + Math.sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs((s0 * h1 + s1 * h0) / (h0 + h1)));
+    }
+    return m;
+  }
+  // a series of points through time: values V[point][channel], tangents M[point][channel]
+  function series(ts, V, cyclic) {
+    const np = V.length, nc = V[0].length, M = V.map(() => new Float64Array(nc)), vs = new Float64Array(np);
+    for (let j = 0; j < nc; j++) {
+      for (let p = 0; p < np; p++) vs[p] = V[p][j];
+      const m = tangents(ts, vs, cyclic);
+      for (let p = 0; p < np; p++) M[p][j] = m[p];
+    }
+    return { V, M };
+  }
+  function segAt(ts, tau) {
+    const n = ts.length;
+    if (tau <= ts[0]) return { p: 0, s: 0, h: 0 };
+    if (tau >= ts[n - 1]) return { p: n - 1, s: 0, h: 0 };
+    let p = 0;
+    while (p < n - 2 && tau >= ts[p + 1]) p++;
+    const h = ts[p + 1] - ts[p];
+    return { p, s: h > 0 ? (tau - ts[p]) / h : 0, h };
+  }
+  function evalSeries(sr, g) {
+    const a = sr.V[g.p];
+    if (!g.h) return Array.from(a);
+    const b = sr.V[g.p + 1], ma = sr.M[g.p], mb = sr.M[g.p + 1], s = g.s, s2 = s * s, s3 = s2 * s, h = g.h;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = (s3 - 2 * s2 + s) * h, h01 = 3 * s2 - 2 * s3, h11 = (s3 - s2) * h;
+    const out = new Array(a.length);
+    for (let j = 0; j < a.length; j++) out[j] = h00 * a[j] + h10 * ma[j] + h01 * b[j] + h11 * mb[j];
+    return out;
+  }
+  // colour mixes straight between keyframes, in OKLCH: lightness, saturation, and hue the short way round
+  // A letter's curve: every number on one shared curve, so strokes that join stay joined between keyframes (a curve per
+  // number, as before v31, let a letter's joints drift apart mid-way through three or more keyframes). The tangent at a
+  // keyframe is the straight-through direction, scaled down until no number overshoots (each within its own monotone
+  // curve), so a letter flows through a keyframe only if all of it keeps going the same way; otherwise it eases there.
+  function letterSeries(ts, V, cyclic) {
+    const own = series(ts, V, cyclic), np = V.length, nc = V[0].length;
+    const M = V.map(() => new Float64Array(nc));
+    for (let p = 0; p < np; p++) {
+      let a, b;
+      if (p > 0 && p < np - 1) { a = p - 1; b = p + 1; }
+      else if (cyclic && np > 2) { a = np - 2; b = 1; }
+      else continue;
+      const h = p > 0 && p < np - 1 ? ts[b] - ts[a] : (ts[np - 1] - ts[np - 2]) + (ts[1] - ts[0]);
+      if (!(h > 1e-9)) continue;
+      let k = 1;
+      for (let j = 0; j < nc && k > 0; j++) {
+        const cr = (V[b][j] - V[a][j]) / h, st = own.M[p][j];
+        if (Math.abs(cr) < 1e-9) continue;
+        k = Math.min(k, Math.max(0, st / cr));
+      }
+      if (k > 0) for (let j = 0; j < nc; j++) M[p][j] = k * (V[b][j] - V[a][j]) / h;
+    }
+    if (cyclic && np > 2) M[np - 1] = M[0];
+    return { V, M };
+  }
+  function colourSeries(list, idx, ts, loop) {
+    const n = list.length, hue = list.map(c => c[1] > 1e-4 ? c[2] : null);
+    for (let i = 0; i < n; i++) if (hue[i] === null) {   // black, white and greys have no hue: borrow the nearest keyframe's
+      let h = null;
+      for (let d = 1; d < n && h === null; d++) { if (i + d < n && list[i + d][1] > 1e-4) h = list[i + d][2]; else if (i - d >= 0 && list[i - d][1] > 1e-4) h = list[i - d][2]; }
+      hue[i] = h === null ? 0 : h;
+    }
+    const V = [];
+    idx.forEach((ki, p) => {
+      let h = hue[ki];
+      if (p) { const prev = V[p - 1][2]; h += 360 * Math.round((prev - h) / 360); }
+      V.push([list[ki][0], list[ki][1], h]);
+    });
+    return series(ts, V, loop);
+  }
+  /* Letters through the animation (text morphing, v30–v31). Between neighbouring keyframes letters are paired, in turn:
+     the same letter; then the same character, in order (a word retyped matches letter for letter); then a letter that
+     goes and one that comes, near each other, which morph into one another. The first two hold if the text is similar
+     (at least half its letters shared, in order) or the letters stay near; otherwise a letter that would cross the
+     composition is two letters, one going and one coming. Anything left over grows (or retracts) in place.
+     A change runs in three phases, every letter together: strokes that go retract, outermost first; the strokes the two
+     shapes share travel; new strokes grow, ring by ring. Shared strokes join each other the same way in both shapes, so a
+     letter is always in one piece, and each phase happens in one keyframe's real geometry, so strokes always grow out of
+     what's drawn, rounded corners included. */
+  const skBox = sk => {
+    const n = sk.n;
+    if (sk.k === 'v') return [n[0], n[1], n[4], n[3]];
+    const m = sk.k === 'b' ? n.length - sk.topo.length : 16;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < m; i += 2) { x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]); y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]); }
+    return [x0, y0, x1, y1];
+  };
+  const pointAt = (r, o, s) => o === 'H' ? [r[0] + s * (r[2] - r[0]), (r[1] + r[3]) / 2] : [(r[0] + r[2]) / 2, r[1] + s * (r[3] - r[1])];
+  const paramOf = (r, o, x, y) => o === 'H' ? (r[2] > r[0] ? (x - r[0]) / (r[2] - r[0]) : 0.5) : (r[3] > r[1] ? (y - r[1]) / (r[3] - r[1]) : 0.5);
+  const rectOf = (v, s) => [v[4 * s], v[4 * s + 1], v[4 * s + 2], v[4 * s + 3]];
+  // The order strokes grow in (read backwards, the order they go in): from the strokes that stay, one ring of joins at
+  // a time. A part with nothing that stays starts from its most central stroke, growing from that stroke's middle.
+  function growPlan(o, v, here, moving, fixed, edges, topo) {
+    const S = o.length, adj = Array.from({ length: S }, () => []);
+    for (const [x, y] of edges || []) if (here[x] && here[y] && o[x] !== o[y]) { adj[x].push(y); adj[y].push(x); }
+    const lv = new Array(S).fill(null), par = new Array(S).fill(-1);
+    const spread = (front, d) => {
+      while (front.length) {
+        const nx = [];
+        for (const x of front) for (const y of adj[x]) if (lv[y] === null && moving(y)) { lv[y] = d; par[y] = x; nx.push(y); }
+        front = nx; d++;
+      }
+    };
+    const fx = [];
+    for (let s = 0; s < S; s++) if (fixed(s)) fx.push(s);
+    spread(fx, 0);
+    const len = s => o[s] === 'H' ? v[4 * s + 2] - v[4 * s] : v[4 * s + 3] - v[4 * s + 1];
+    for (let s0 = 0; s0 < S; s0++) {
+      if (!moving(s0) || lv[s0] !== null) continue;
+      const part = [s0], seen = new Set(part);
+      for (let k = 0; k < part.length; k++) for (const y of adj[part[k]]) if (!seen.has(y) && moving(y) && lv[y] === null) { seen.add(y); part.push(y); }
+      let best = -1, be = Infinity;
+      for (const r of part) {
+        const dist = new Map([[r, 0]]), q = [r];
+        for (let k = 0; k < q.length; k++) for (const y of adj[q[k]]) if (seen.has(y) && !dist.has(y)) { dist.set(y, dist.get(q[k]) + 1); q.push(y); }
+        const ecc = Math.max(...dist.values());
+        if (ecc < be || (ecc === be && len(r) > len(best))) { be = ecc; best = r; }
+      }
+      lv[best] = 0; spread([best], 1);
+    }
+    const list = [];
+    let D = 0;
+    for (let s = 0; s < S; s++) if (lv[s] !== null) {
+      D = Math.max(D, lv[s] + 1);
+      const it = { s, p: par[s], lv: lv[s], sc: 0.5, sp: 0, pk: [0, 0], lockS: false, lockE: false };
+      if (it.p >= 0) {
+        // it grows from where the two strokes meet, and rides along with the stroke it grows from
+        const C = rectOf(v, s), P = rectOf(v, it.p);
+        const ox = (Math.max(C[0], P[0]) + Math.min(C[2], P[2])) / 2, oy = (Math.max(C[1], P[1]) + Math.min(C[3], P[3])) / 2;
+        it.sc = Math.min(1, Math.max(0, paramOf(C, o[s], ox, oy))); it.sp = paramOf(P, o[it.p], ox, oy); it.pk = pointAt(P, o[it.p], it.sp);
+        // an end hidden inside the stroke it grows from is there from the start
+        const V = o[s] === 'V', b0 = V ? P[1] : P[0], b1 = V ? P[3] : P[2], c0 = V ? C[1] : C[0], c1 = V ? C[3] : C[2], e = 0.5;
+        it.lockS = c0 >= b0 - e && c0 <= b1 + e; it.lockE = c1 >= b0 - e && c1 <= b1 + e;
+      }
+      list.push(it);
+    }
+    list.sort((x, y) => x.lv - y.lv || x.s - y.s);
+    const cs = [];
+    (topo || []).forEach(([vi, hi], ci) => { if (lv[vi] !== null || lv[hi] !== null) cs.push(ci); });
+    return { list, D, cs };
+  }
+  // the strokes in both shapes that join each other the same way in both: the largest connected group of them travels
+  function keepSet(o, hA, hB, eA, eB, v) {
+    const S = o.length, both = s => hA[s] && hB[s], key = (x, y) => x < y ? x + ',' + y : y + ',' + x;
+    const inA = new Set((eA || []).map(([x, y]) => key(x, y))), adj = Array.from({ length: S }, () => []);
+    for (const [x, y] of eB || []) if (both(x) && both(y) && o[x] !== o[y] && inA.has(key(x, y))) { adj[x].push(y); adj[y].push(x); }
+    const seen = new Set(), len = x => o[x] === 'H' ? v[4 * x + 2] - v[4 * x] : v[4 * x + 3] - v[4 * x + 1];
+    let best = [], bl = -1;
+    for (let s = 0; s < S; s++) if (both(s) && !seen.has(s)) {
+      const part = [s]; seen.add(s);
+      for (let k = 0; k < part.length; k++) for (const y of adj[part[k]]) if (!seen.has(y)) { seen.add(y); part.push(y); }
+      const L = part.reduce((t, x) => t + len(x), 0);
+      if (part.length > best.length || (part.length === best.length && L > bl)) { best = part; bl = L; }
+    }
+    return new Set(best);
+  }
+  function buildTracks() {
+    if (!keysSolved || motion.keys.length < 2) return null;
+    const ks = motion.keys, sh = ks.map(k => keysSolved.by.get(k.id));
+    if (sh.some(s => !s)) return null;
+    const L = lengthSecs(), loop = $('loop').checked;
+    const ts = ks.map(k => k.t * L), idx = ks.map((_, i) => i);
+    if (loop) { ts.push(L); idx.push(0); }
+    const n = ks.length;
+    // where each letter sits: its centre, and its centre within its keyframe's outline (0 to 1 across and down)
+    const cen = sh.map(s => s.glyphs.map(g => { const q = skBox(g.sk); return [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]; }));
+    const rel = sh.map((s, i) => { const B = s.bbN; return cen[i].map(([x, y]) => B ? [(x - B.minX) / Math.max(1e-6, B.maxX - B.minX), (y - B.minY) / Math.max(1e-6, B.maxY - B.minY)] : [0.5, 0.5]); });
+    const far = (i, a, j, b) => Math.hypot(rel[i][a][0] - rel[j][b][0], rel[i][a][1] - rel[j][b][1]);
+    const near = (i, a, j, b) => Math.hypot(cen[i][a][0] - cen[j][b][0], cen[i][a][1] - cen[j][b][1]) <= 0.75 * PT.SK_UNIT || far(i, a, j, b) <= 0.2;
+    const word = sh.map(s => s.glyphs.map(g => g.ch));
+    const similar = (i, j) => word[i].join('') === word[j].join('') || 4 * lcsPairs(word[i], word[j]).length >= word[i].length + word[j].length;
+    // letters linked between neighbouring keyframes are one track; a track never holds two letters of one keyframe
+    const base = [], kfOf = [];
+    let N = 0;
+    sh.forEach((s, i) => { base[i] = N; s.glyphs.forEach(() => kfOf.push(i)); N += s.glyphs.length; });
+    const up = Array.from({ length: N }, (_, x) => x), inKeys = kfOf.map(i => new Set([i]));
+    const find = x => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; };
+    const join = (x, y) => {
+      x = find(x); y = find(y);
+      if (x === y) return false;
+      for (const k of inKeys[y]) if (inKeys[x].has(k)) return false;
+      up[y] = x; for (const k of inKeys[y]) inKeys[x].add(k);
+      return true;
+    };
+    const pairs = [];
+    for (let i = 0; i + 1 < n; i++) pairs.push([i, i + 1]);
+    if (loop && n > 2) pairs.push([n - 1, 0]);
+    pairs.forEach(([i, j]) => {
+      const sim = similar(i, j), done = new Set();
+      const link = (a, b) => { if (join(base[i] + a, base[j] + b)) { done.add(base[i] + a); done.add(base[j] + b); } };
+      // the same letter
+      const at = new Map(sh[j].glyphs.map((g, b) => [g.id, b]));
+      sh[i].glyphs.forEach((g, a) => { const b = at.get(g.id); if (b !== undefined && (sim || near(i, a, j, b))) link(a, b); });
+      // the same character, in order
+      const A = sh[i].glyphs.map((g, a) => a).filter(a => !done.has(base[i] + a)), B = sh[j].glyphs.map((g, b) => b).filter(b => !done.has(base[j] + b));
+      for (const [x, y] of lcsPairs(A.map(a => sh[i].glyphs[a].ch), B.map(b => sh[j].glyphs[b].ch))) if (sim || near(i, A[x], j, B[y])) link(A[x], B[y]);
+      // a letter that goes and one that comes, near each other: one morphs into the other
+      const cand = [];
+      sh[i].glyphs.forEach((g, a) => {
+        if (done.has(base[i] + a)) return;
+        sh[j].glyphs.forEach((h, b) => {
+          if (done.has(base[j] + b) || g.sk.k !== h.sk.k) return;
+          const d = far(i, a, j, b);
+          if (d < 0.35) cand.push([d - (g.ch === h.ch ? 0.05 : 0), a, b]);
+        });
+      });
+      cand.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+      for (const [, a, b] of cand) if (!done.has(base[i] + a) && !done.has(base[j] + b)) link(a, b);
+    });
+    const byRoot = new Map();
+    for (let x = 0; x < N; x++) { const r = find(x); if (!byRoot.has(r)) byRoot.set(r, new Array(n).fill(null)); byRoot.get(r)[kfOf[x]] = x; }
+    const nbrs = i => loop ? [(i + n - 1) % n, (i + 1) % n] : [i - 1, i + 1].filter(j => j >= 0 && j < n);
+    const nearest = (i, ok) => { if (ok(i)) return i; for (let d = 1; d < n; d++) for (const j of loop ? [(i - d + n) % n, (i + d) % n] : [i - d, i + d]) if (j >= 0 && j < n && ok(j)) return j; return -1; };
+    const selI = ks.indexOf(motion.sel), glyphs = [];
+    let tn = 0;
+    for (const xs of byRoot.values()) {
+      const per = xs.map((x, i) => x === null ? null : sh[i].glyphs[x - base[i]]);
+      const own = per.filter(Boolean), kind = own[0].sk.k;
+      const id = selI >= 0 && per[selI] ? per[selI].id : 'track' + (tn++);
+      if (own.some(g => g.sk.k !== kind)) { glyphs.push({ id, per, sk: own[0].sk, sr: null }); continue; }   // v and its u cup: switch halfway
+      // a keyframe without this letter: next to one with it, the letter grows in place there (or retracts in place);
+      // further off it isn't drawn
+      const st = per.map((g, i) => g ? 'own' : nbrs(i).some(j => per[j]) ? 'none' : 'hidden');
+      const vec = new Array(n).fill(null);
+      let sk = own[0].sk, here = null, edges = null, cor = null;
+      if (kind === 'b') {
+        const ii = [];
+        for (let i = 0; i < n; i++) if (per[i]) ii.push(i);
+        const c = PT.skCombine(ii.map(i => ({ sk: per[i].sk, n: per[i].sk.n })));
+        sk = c.sk; here = new Array(n).fill(null); edges = new Array(n).fill(null); cor = new Array(n).fill(null);
+        ii.forEach((i, q) => { vec[i] = c.vecs[q]; here[i] = c.here[q]; edges[i] = c.edges[q]; cor[i] = c.corners[q]; });
+        const S = sk.o.length;
+        for (let i = 0; i < n; i++) if (!vec[i]) {
+          const j = nearest(i, k => per[k]);
+          vec[i] = vec[j].slice(); for (let q = 4 * S; q < vec[i].length; q++) vec[i][q] = 0;
+          here[i] = new Array(S).fill(false); edges[i] = edges[j]; cor[i] = new Array(sk.topo.length).fill(false);
+        }
+        // a stroke missing from a keyframe sits where it is in the nearest keyframe that has it, so it never drifts
+        const orig = vec.map(v => v.slice());
+        for (let s = 0; s < S; s++) for (let i = 0; i < n; i++) if (!here[i][s]) {
+          const j = nearest(i, k => here[k][s]);
+          if (j >= 0) for (let q = 4 * s; q < 4 * s + 4; q++) vec[i][q] = orig[j][q];
+        }
+      } else {
+        for (let i = 0; i < n; i++) vec[i] = per[i] ? per[i].sk.n : inPlace(sk, per[nearest(i, k => per[k])].sk.n);
+      }
+      const m = idx.length, segs = new Array(m - 1).fill(null);
+      for (let q = 0; q + 1 < m; q++) {
+        const a = idx[q], b = idx[q + 1];
+        if (st[a] !== 'own' && st[b] !== 'own') continue;
+        if (kind !== 'b') {
+          const pa = st[a] === 'own', pb = st[b] === 'own';
+          segs[q] = { vx: true, grow: { D: pa ? 0 : 1 }, shrink: { D: pb ? 0 : 1 }, moved: pa && pb && vec[a].some((x, k) => Math.abs(x - vec[b][k]) > 0.5) };
+          continue;
+        }
+        const hA = here[a], hB = here[b], keep = keepSet(sk.o, hA, hB, edges[a], edges[b], vec[b]);
+        const grow = growPlan(sk.o, vec[b], hB, s => hB[s] && !keep.has(s), s => keep.has(s), edges[b], sk.topo);
+        const shrink = growPlan(sk.o, vec[a], hA, s => hA[s] && !keep.has(s), s => keep.has(s), edges[a], sk.topo);
+        let moved = false;
+        const S = sk.o.length, diff = k => Math.abs(vec[a][k] - vec[b][k]) > 0.5;
+        for (const s of keep) for (let k = 4 * s; k < 4 * s + 4; k++) if (diff(k)) moved = true;
+        sk.topo.forEach(([vi, hi], ci) => { if (keep.has(vi) && keep.has(hi) && diff(4 * S + ci)) moved = true; });
+        // a corner between strokes that travel, in one shape only (an L in one, a T or nothing in the other): it squares
+        // off as the strokes that go retract, and rounds as the new ones grow, so it never rounds mid-travel
+        const cv = [], ca = [];
+        sk.topo.forEach(([vi, hi], ci) => { if (keep.has(vi) && keep.has(hi) && cor[a][ci] !== cor[b][ci]) (cor[a][ci] ? cv : ca).push(ci); });
+        if (cv.length) shrink.D = Math.max(1, shrink.D);
+        if (ca.length) grow.D = Math.max(1, grow.D);
+        segs[q] = { grow, shrink, moved, cv, ca };
+      }
+      glyphs.push({ id, per, sk, sr: letterSeries(ts, idx.map(i => vec[i]), loop), segs, ownAt: idx.map(i => st[i] === 'own'), hs: kind === 'b' ? idx.map(i => here[i]) : null });
+    }
+    // one schedule per step between keyframes, shared by every letter: retract, travel, grow. A step where nothing comes
+    // or goes keeps the smooth curve through the keyframes.
+    const phases = [];
+    for (let q = 0; q + 1 < idx.length; q++) {
+      let Ds = 0, Dg = 0, moved = false;
+      for (const t of glyphs) { const sg = t.segs && t.segs[q]; if (sg) { Ds = Math.max(Ds, sg.shrink.D); Dg = Math.max(Dg, sg.grow.D); moved = moved || sg.moved; } }
+      const T = moved ? 2 + 0.5 * (Ds + Dg) : 0;
+      // time: retracting a quarter of the step, travel half, growing a quarter (whichever happen), rings sharing their part evenly
+      const wr = Ds ? 1 : 0, wt = T ? 2 : 0, wg = Dg ? 1 : 0, W = wr + wt + wg;
+      phases.push(Ds || Dg ? { Ds, Dg, T, Z: Ds + T + Dg, fr: wr / W, ft: wt / W } : null);
+    }
+    const cols = ks.map(k => colourAt(k.settings.colour));
+    // framing: each keyframe's own outline, blended between keyframes (an empty keyframe borrows its nearest neighbour's)
+    let boxes = sh.map(s => s.bbN ? [s.bbN.minX, s.bbN.minY, s.bbN.maxX, s.bbN.maxY] : null);
+    if (boxes.every(q => !q)) boxes = boxes.map(() => [0, 0, 1, 1]);
+    else boxes = boxes.map((q, i) => { if (q) return q; for (let d = 1; d < n; d++) for (const j of [i - d, i + d, (i - d + n) % n, (i + d) % n]) if (j >= 0 && j < n && boxes[j]) return boxes[j]; return [0, 0, 1, 1]; });
+    return { L, loop, ts, idx, glyphs, phases, cam: series(ts, idx.map(i => boxes[i]), loop), ink: colourSeries(cols.map(c => c.ink), idx, ts, loop), paper: colourSeries(cols.map(c => c.paper), idx, ts, loop), pad: series(ts, idx.map(i => [sh[i].K]), loop) };
+  }
+  const clamp01 = x => Math.min(1, Math.max(0, x)), smooth = x => x * x * (3 - 2 * x);
+  // where a phase step is at a fraction u of its time: z in slots, and w, how far the travel has got (the framing follows it)
+  function phaseAt(ph, u) {
+    const z = u < ph.fr ? ph.Ds * u / ph.fr : u < ph.fr + ph.ft ? ph.Ds + ph.T * (u - ph.fr) / ph.ft : ph.Ds + ph.T + ph.Dg * Math.min(1, (u - ph.fr - ph.ft) / Math.max(1e-9, 1 - ph.fr - ph.ft));
+    return { z, w: ph.T > 0 ? smooth(clamp01((z - ph.Ds) / ph.T)) : (z >= ph.Ds ? 1 : 0) };
+  }
+  // One moment of a track. Without a phase step: the smooth curve, with strokes absent at both ends kept out of sight.
+  // In a phase step, z counts slots (travel eased, rings at a steady pace): retract rings (outermost first, all letters finishing together), travel, then grow
+  // rings (innermost first, all letters starting together). A stroke growing or retracting keeps its own weight and
+  // size, from where it meets the stroke it grows from; its corners round as it grows round them.
+  function trackAt(tr, t, g) {
+    const o = t.sk.o, S = t.hs ? o.length : 0;
+    const flat = (n, s) => { const q = 4 * s, k = o[s] === 'V' ? 1 : 0, mid = (n[q + k] + n[q + 2 + k]) / 2; n[q + k] = n[q + 2 + k] = mid; };
+    const ph = g.h ? tr.phases[g.p] : null;
+    if (!ph) {
+      const n = evalSeries(t.sr, g);
+      if (t.hs) { const hA = t.hs[g.p], hB = g.h ? t.hs[g.p + 1] : hA; for (let s = 0; s < S; s++) if (!hA[s] && !hB[s]) flat(n, s); }
+      return n;
+    }
+    const seg = t.segs[g.p], A = t.sr.V[g.p], B = t.sr.V[g.p + 1], { z, w } = phaseAt(ph, g.s);
+    const mix = f => A.map((x, k) => x + (B[k] - x) * f);
+    if (seg.vx) return mix(seg.grow.D ? clamp01(z - ph.Ds - ph.T) : seg.shrink.D ? clamp01(z - ph.Ds + 1) : w);   // a v or x unfolds (or folds) in place
+    const n = mix(w), hA = t.hs[g.p], hB = t.hs[g.p + 1], full = new Array(S);
+    for (let s = 0; s < S; s++) if (!hA[s] && !hB[s]) flat(n, s);
+    const run = (pl, K, amount) => {
+      for (const it of pl.list) {
+        const s = it.s, q = 4 * s, V = o[s] === 'V';
+        let dx = 0, dy = 0;
+        if (it.p >= 0) {
+          const pq = 4 * it.p, P = full[it.p] || [n[pq], n[pq + 1], n[pq + 2], n[pq + 3]], pa = pointAt(P, o[it.p], it.sp);
+          dx = pa[0] - it.pk[0]; dy = pa[1] - it.pk[1];
+        }
+        const c = full[s] = [K[q] + dx, K[q + 1] + dy, K[q + 2] + dx, K[q + 3] + dy];
+        const f = clamp01(amount(it.lv)), i0 = V ? 1 : 0, i1 = V ? 3 : 2, an = c[i0] + it.sc * (c[i1] - c[i0]);
+        n[q] = c[0]; n[q + 1] = c[1]; n[q + 2] = c[2]; n[q + 3] = c[3];
+        if (f <= 0) { n[q + i0] = n[q + i1] = an; continue; }
+        if (!it.lockS) n[q + i0] = an - f * (an - c[i0]);
+        if (!it.lockE) n[q + i1] = an + f * (c[i1] - an);
+      }
+      for (const ci of pl.cs) n[4 * S + ci] = K[4 * S + ci];
+    };
+    // a stroke can be in both lists (in both shapes but not joined the same way): it retracts, then grows back
+    if (z < ph.Ds + ph.T) run(seg.shrink, A, lv => 1 - (z - (ph.Ds - 1 - lv)));
+    else run(seg.grow, B, lv => z - ph.Ds - ph.T - lv);
+    const hide = (list, other) => { for (const it of list) if (!other.some(x => x.s === it.s)) flat(n, it.s); };
+    if (z < ph.Ds + ph.T) hide(seg.grow.list, seg.shrink.list); else hide(seg.shrink.list, seg.grow.list);
+    for (const ci of seg.cv) n[4 * S + ci] = A[4 * S + ci] * (1 - clamp01(z - ph.Ds + 1));
+    for (const ci of seg.ca) n[4 * S + ci] = B[4 * S + ci] * clamp01(z - ph.Ds - ph.T);
+    return n;
+  }
+  // a letter in place with every stroke shrunk along its length to its own centre: same position, same weight,
+  // nothing drawn. Corners stay square until their strokes reach them (engine). A V folds into its apex; an X's
+  // arms draw into its centre.
+  function inPlace(sk, v) {
+    const out = v.slice();
+    if (sk.k === 'b') {
+      const ns = (v.length - sk.topo.length) / 4;
+      for (let i = 0; i < ns; i++) {
+        const q = 4 * i;
+        if (sk.o[i] === 'H') out[q] = out[q + 2] = (v[q] + v[q + 2]) / 2;
+        else out[q + 1] = out[q + 3] = (v[q + 1] + v[q + 3]) / 2;
+      }
+      for (let c = 4 * ns; c < v.length; c++) out[c] = 0;
+      return out;
+    }
+    if (sk.k === 'v') { const f = 1e-3; return [v[2] + (v[0] - v[2]) * f, v[3] + (v[1] - v[3]) * f, v[2], v[3], v[2] + (v[4] - v[2]) * f, 0, 0, 0]; }
+    const cx = (Math.min(v[0], v[6], v[8], v[14]) + Math.max(v[2], v[4], v[10], v[12])) / 2, cy = (v[1] + v[5]) / 2;
+    for (const o of [0, 8]) { const w = v[o + 2] - v[o]; out.splice(o, 8, cx - w / 2, cy, cx + w / 2, cy, cx + w / 2, cy, cx - w / 2, cy); }
+    return out;
+  }
+  // one moment of the animation: the page (and, when recording, a canvas)
+  function drawAt(tr, tau, cv) {
+    const g = segAt(tr.ts, tau);
+    const ink = evalSeries(tr.ink, g), paper = evalSeries(tr.paper, g);
+    ink[2] = (ink[2] % 360 + 360) % 360; paper[2] = (paper[2] % 360 + 360) % 360;
+    setColours(ink, paper);
+    // every glyph at this moment, and the box around them all
+    const now = [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const take = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+    const tiny = 1e-6;
+    for (const t of tr.glyphs) {
+      let sk, n;
+      if (t.sr) {
+        if (g.h ? !t.segs[g.p] : !t.ownAt[g.p]) { now.push([t.id, null, null]); continue; }
+        sk = t.sk; n = trackAt(tr, t, g);
+      }
+      else {   // v ↔ u cup can't morph: switch halfway (and a letter missing from that keyframe isn't drawn)
+        const gl = t.per[tr.idx[g.h && g.s >= 0.5 ? g.p + 1 : g.p]];
+        if (!gl) { now.push([t.id, null, null]); continue; }
+        sk = gl.sk; n = sk.n.slice();
+      }
+      // the box counts only strokes with some size, so a letter growing in from a point doesn't pull the framing
+      if (sk.k === 'b') { const ns = (n.length - sk.topo.length) / 4; for (let i = 0; i < 4 * ns; i += 4) if (n[i + 2] - n[i] > tiny && n[i + 3] - n[i + 1] > tiny) { take(n[i], n[i + 1]); take(n[i + 2], n[i + 3]); } }
+      else if (sk.k === 'v') { if (n[5] + n[6] > tiny) { take(n[0], n[1]); take(n[4], n[1]); take(n[2], n[3]); } }
+      else { let w = 0; for (let i = 2; i < 16; i += 2) w = Math.max(w, Math.abs(n[i] - n[0]), Math.abs(n[i + 1] - n[1])); if (w > tiny) for (let i = 0; i < 16; i += 2) take(n[i], n[i + 1]); }
+      now.push([t.id, sk, n]);
+    }
+    // framing: the keyframes' outlines, blended, widened to take in any letter that strays outside. At a keyframe that is
+    // exactly its own outline, so keyframes look as they do when selected; letters growing in from a point grow into
+    // a fixed frame instead of being zoomed up; nothing is ever cropped.
+    const phg = g.h && tr.phases[g.p], cam = phg ? (w => tr.cam.V[g.p].map((x, k) => x + (tr.cam.V[g.p + 1][k] - x) * w))(phaseAt(phg, g.s).w) : evalSeries(tr.cam, g);   // in a phase step the framing moves with the letters
+    if (x1 >= x0) { x0 = Math.min(x0, cam[0]); y0 = Math.min(y0, cam[1]); x1 = Math.max(x1, cam[2]); y1 = Math.max(y1, cam[3]); }
+    else [x0, y0, x1, y1] = cam;
+    vbCur = viewOf({ minX: x0, minY: y0, maxX: x1, maxY: y1 }, evalSeries(tr.pad, g)[0]);
+    svg.setAttribute('viewBox', vbCur.join(' '));
+    if (cv) {
+      const k = cv.W * VIDEO.fill / Math.max(x1 - x0, y1 - y0, 1e-6);
+      cv.g.setTransform(1, 0, 0, 1, 0, 0); cv.g.fillStyle = COLOURS.paper; cv.g.fillRect(0, 0, cv.W, cv.W);
+      cv.g.setTransform(k, 0, 0, k, cv.W / 2 - (x0 + x1) / 2 * k, cv.W / 2 - (y0 + y1) / 2 * k); cv.g.fillStyle = COLOURS.ink;
+    }
+    for (const [id, sk, n] of now) {
+      let e = shown.get(id);
+      if (!sk) { if (e) e.g.setAttribute('d', ''); continue; }
+      const d = PT.skPath(sk, n);
+      // letters that aren't in the selected keyframe get a path for the length of playback
+      if (!e) { e = { g: svg.appendChild(document.createElementNS(NS, 'path')), sk, cur: n, op: 1 }; shown.set(id, e); }
+      e.sk = sk; e.cur = n; e.op = 1; e.g.style.opacity = ''; e.g.setAttribute('d', d);
+      if (cv && d) cv.g.fill(new Path2D(d));
+    }
+    $('head').style.left = at(Math.min(1, tau / tr.L));
+  }
+  const play = { on: false, t0: 0, raf: 0, tr: null, gen: 0 };
+  function holdTween() { if (rafA) cancelAnimationFrame(rafA); rafA = 0; anim = null; }
+  async function togglePlay() {
+    if (play.on || play.gen) { stopPlay(); return; }
+    const gen = play.gen = (play.gen || 0) + 1;
+    $('play').textContent = 'stop';
+    await whenSolved();
+    if (play.gen !== gen || rec) return;
+    const tr = buildTracks();
+    if (!tr) { stopPlay(); return; }
+    play.tr = tr; play.on = true; play.t0 = performance.now();
+    holdTween(); $('head').hidden = false;
+    play.raf = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    play.raf = 0;
+    if (!play.on) return;
+    const tr = play.tr;
+    let tau = (now - play.t0) / 1000;
+    if (tr.loop) tau %= tr.L;
+    else if (tau >= tr.L + 0.6) { drawAt(tr, tr.L); stopPlay(); return; }   // rest on the end a moment, then back
+    drawAt(tr, Math.min(tau, tr.L));
+    play.raf = requestAnimationFrame(tick);
+  }
+  // timing changed while playing: rebuild the curves and keep the same point in the video
+  function retrack() {
+    if (!play.on) return;
+    const tr = buildTracks();
+    if (!tr) return;
+    const f = ((performance.now() - play.t0) / 1000) / play.tr.L;
+    play.tr = tr; play.t0 = performance.now() - f * tr.L * 1000;
+  }
+  function stopPlay() {
+    const was = play.on;
+    play.on = false; play.gen = 0;
+    if (play.raf) cancelAnimationFrame(play.raf);
+    play.raf = 0;
+    $('play').textContent = 'play'; $('head').hidden = true;
+    if (was) { applyColour(); if (last) animateTo(last, viewOf(last.bbN, last.K)); }
+  }
+
+  /* video: a square card like the png, every frame framed the way the png frames a still. Exactly one loop with loop on (so it repeats
+     cleanly), or the whole length with loop off. Recorded in real time, as MP4 where the browser can make it, else WebM. */
+  let rec = null;
+  const VIDEO = { size: 1080, fps: 60, fill: 0.8, bps: 16e6 };
+  function videoType() {
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+    for (const t of ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'])
+      if (MediaRecorder.isTypeSupported(t)) return t;
+    return null;
+  }
+  function cancelRec() { if (rec) rec.cancel = true; }
+  async function recordVideo() {
+    const btn = $('save-video');
+    if (rec) { rec.cancel = true; return; }
+    const type = videoType();
+    if (!type) { flash(btn, 'no video in this browser'); return; }
+    stopPlay();
+    rec = { cancel: false };
+    btn.textContent = '…';
+    await whenSolved();
+    const tr = buildTracks();
+    if (!tr || rec.cancel) { rec = null; btn.textContent = 'video'; return; }
+    const W = VIDEO.size, c = document.createElement('canvas'); c.width = c.height = W;
+    const cv = { g: c.getContext('2d'), W };
+    // frames are handed over one by one where the browser allows it; otherwise it samples the canvas itself
+    let stream = c.captureStream(0), track = stream.getVideoTracks()[0];
+    const manual = typeof track.requestFrame === 'function';
+    if (!manual) { track.stop(); stream = c.captureStream(VIDEO.fps); track = stream.getVideoTracks()[0]; }
+    const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: VIDEO.bps });
+    const chunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(res => { mr.onstop = res; });
+    const N = Math.round(tr.L * VIDEO.fps) + (tr.loop ? 0 : 1);
+    holdTween(); $('head').hidden = false;
+    drawAt(tr, 0, cv);
+    mr.start();
+    const t0 = performance.now();
+    for (let i = 0; i < N && !rec.cancel; i++) {
+      drawAt(tr, Math.min(i / VIDEO.fps, tr.L), cv);
+      if (manual) track.requestFrame();
+      btn.textContent = Math.floor(100 * i / N) + '%';
+      const wait = t0 + (i + 1) * 1000 / VIDEO.fps - performance.now();
+      await new Promise(r => setTimeout(r, Math.max(0, wait)));
+    }
+    mr.stop(); await stopped; track.stop();
+    const cancelled = rec.cancel;
+    rec = null; btn.textContent = 'video'; $('head').hidden = true;
+    applyColour(); if (last) animateTo(last, viewOf(last.bbN, last.K));
+    if (cancelled || !chunks.length) return;
+    const mime = type.split(';')[0];
+    offer(btn, baseName() + (mime === 'video/mp4' ? '.mp4' : '.webm'), new Blob(chunks, { type: mime }), mime);
+  }
+  $('acts-motion').addEventListener('click', () => setOpen(!motion.open));
+  $('kadd').addEventListener('click', addKey);
+  $('kdel').addEventListener('click', delKey);
+  $('play').addEventListener('click', togglePlay);
+  $('save-video').addEventListener('click', recordVideo);
+  $('loop').addEventListener('change', () => { renderTimeline(); retrack(); });
+  $('length').addEventListener('input', () => { renderTimeline(); retrack(); });
+  // the controls edit the selected keyframe; changing one stops playback so you see the keyframe you're editing
+  for (const ev of ['input', 'change']) $('controls').addEventListener(ev, e => {
+    if (!motion.open || (e.target && e.target.closest && e.target.closest('.acts'))) return;
+    stopPlay(); cancelRec(); storeSelected();
+  });
+
+  /* ---- SVG export: the drawing, plus credit and recipe in the file's metadata ---- */
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function buildSvg() {
+    if (!last || !last.bb) return null;
+    const S = 40 / (last.unit || 1), r = v => +(v * S).toFixed(2), m = last.unit || 1;
+    const x0 = last.bb.minX - m, y0 = last.bb.minY - m;
+    const w = last.bb.maxX - last.bb.minX + 2 * m, h = last.bb.maxY - last.bb.minY + 2 * m;
+    let out = '<svg xmlns="http://www.w3.org/2000/svg" width="' + r(w) + '" height="' + r(h) + '" viewBox="' + [r(x0), r(y0), r(w), r(h)].join(' ') + '">\n';
+    out += '<title>' + esc(input.value.trim()) + '</title>\n';
+    out += '<metadata>\n<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Description>'
+      + '<dc:title>' + esc(input.value.trim()) + '</dc:title><dc:creator>' + esc(AUTHOR) + '</dc:creator>'
+      + '<dc:date>' + new Date().toISOString() + '</dc:date><dc:description>Made with ' + esc(TOOL + ' ' + VERSION) + '</dc:description>'
+      + (SOURCE ? '<dc:source>' + esc(SOURCE) + '</dc:source>' : '') + '</rdf:Description></rdf:RDF>\n'
+      + '<recipe xmlns="' + RECIPE_NS + '">' + esc(JSON.stringify(makeRecipe())) + '</recipe>\n</metadata>\n';
+    out += '<rect id="background" x="' + r(x0) + '" y="' + r(y0) + '" width="' + r(w) + '" height="' + r(h) + '" fill="' + COLOURS.paper + '"/>\n';
+    out += '<g fill="' + COLOURS.ink + '">\n';
+    // one path per letter, every subpath clockwise, so overlapping pieces fill as a single shape
+    last.glyphs.forEach((gl, i) => {
+      const scaled = gl.shapes.map(s => s.k === 'r' ? { k: 'r', x: r(s.x), y: r(s.y), w: r(s.w), h: r(s.h) }
+        : s.k === 'c' ? { k: 'c', x: r(s.x), y: r(s.y), sx: s.sx, sy: s.sy, R: r(s.R), tv: r(s.tv), th: r(s.th) }
+        : s.k === 'v' ? { k: 'v', x0: r(s.x0), y0: r(s.y0), xm: r(s.xm), yb: r(s.yb), x2: r(s.x2), t1: r(s.t1), t2: r(s.t2), R: r(s.R) }
+        : { k: 'p', p: s.p.map(r) });
+      out += '<path id="g' + (i + 1) + '-' + gl.ch + '" d="' + scaled.map(PT.piecePath).join('') + '"/>\n';
+    });
+    return out + '</g>\n</svg>\n';
+  }
+
+  /* ---- PNG export: a square card, the composition centred on the paper colour, no caption ----
+     Drawn straight from the letter paths, then the credit and recipe go in as PNG text chunks after the header. */
+  const PNG_SIZE = 2160, PNG_FILL = 0.8;
+  function renderPng() {
+    if (!last || !last.bb) return null;
+    const c = document.createElement('canvas'); c.width = c.height = PNG_SIZE;
+    const g = c.getContext('2d');
+    g.fillStyle = COLOURS.paper; g.fillRect(0, 0, PNG_SIZE, PNG_SIZE);
+    const w = last.bb.maxX - last.bb.minX, h = last.bb.maxY - last.bb.minY, k = PNG_SIZE * PNG_FILL / Math.max(w, h, 1e-6);
+    g.translate(PNG_SIZE / 2 - (last.bb.minX + w / 2) * k, PNG_SIZE / 2 - (last.bb.minY + h / 2) * k); g.scale(k, k);
+    g.fillStyle = COLOURS.ink;
+    for (const gl of last.glyphs) g.fill(new Path2D(gl.shapes.map(PT.piecePath).join('')));
+    return new Promise(res => c.toBlob(res, 'image/png'));
+  }
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const ascii = s => Uint8Array.from(String(s), ch => ch.charCodeAt(0) & 255);
+  const utf8 = s => new TextEncoder().encode(s);
+  const join = parts => { const n = parts.reduce((a, x) => a + x.length, 0), out = new Uint8Array(n); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; } return out; };
+  function chunk(type, data) {
+    const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer);
+    dv.setUint32(0, data.length); out.set(ascii(type), 4); out.set(data, 8);
+    dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+    return out;
+  }
+  const tEXt = (key, text) => chunk('tEXt', join([ascii(key), [0], ascii(text)]));
+  const iTXt = (key, text) => chunk('iTXt', join([ascii(key), [0, 0, 0, 0, 0], utf8(text)]));  // uncompressed, no language
+  async function buildPng() {
+    const blob = await renderPng();
+    if (!blob) return null;
+    const png = new Uint8Array(await blob.arrayBuffer()), at = 8 + 25;  // after the signature and IHDR
+    const extra = [iTXt('Title', input.value.trim()), tEXt('Author', AUTHOR), tEXt('Software', TOOL + ' ' + VERSION),
+      tEXt('Creation Time', new Date().toUTCString())];
+    if (SOURCE) extra.push(tEXt('Source', SOURCE));
+    extra.push(iTXt(RECIPE_KEY, JSON.stringify(makeRecipe())));
+    return new Blob([png.subarray(0, at), ...extra, png.subarray(at)], { type: 'image/png' });
+  }
+
+  /* ---- saving ---- */
+  const baseName = () => input.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'typography';
+  let downloads = null;
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+  }
+  function flash(btn, msg) {
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+    btn.textContent = msg;
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.textContent = btn.dataset.label; }, 1400);
+  }
+  async function offer(btn, filename, data, mime) {
+    if (downloads) {
+      try { await downloads.save({ filename, data }); }
+      catch (e) { if (!e || e.code !== 'declined') flash(btn, 'could not save'); }
+      return;
+    }
+    if (window.top === window) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: mime }));
+      a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      return;
+    }
+    if (typeof data === 'string') { try { await navigator.clipboard.writeText(data); flash(btn, 'copied'); return; } catch (e) {} }
+    flash(btn, 'could not save');
+  }
+  $('save').addEventListener('click', () => {
+    const data = buildSvg();
+    if (!data) { flash($('save'), 'nothing to save'); return; }
+    offer($('save'), baseName() + '.svg', data, 'image/svg+xml');
+  });
+  $('save-png').addEventListener('click', async () => {
+    const btn = $('save-png');
+    let data = null;
+    try { data = await buildPng(); } catch (e) { data = null; }
+    if (!data) { flash(btn, 'nothing to save'); return; }
+    offer(btn, baseName() + '.png', data, 'image/png');
+  });
+
+  /* ---- opening: read the recipe back out of a png or svg made here ---- */
+  async function inflate(bytes) {
+    if (!window.DecompressionStream) return null;
+    const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  async function pngRecipe(b) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    for (let at = 8; at + 12 <= b.length;) {
+      const len = dv.getUint32(at), type = String.fromCharCode(...b.subarray(at + 4, at + 8)), d = b.subarray(at + 8, at + 8 + len);
+      if (type === 'IEND') break;
+      if (type === 'tEXt' || type === 'iTXt' || type === 'zTXt') {
+        const z = d.indexOf(0);
+        if (z > 0 && String.fromCharCode(...d.subarray(0, z)) === RECIPE_KEY) {
+          let body = null;
+          if (type === 'tEXt') body = d.subarray(z + 1);
+          else if (type === 'zTXt') body = await inflate(d.subarray(z + 2));
+          else {
+            const compressed = d[z + 1] === 1;
+            let q = d.indexOf(0, z + 3) + 1;      // past the language tag
+            q = d.indexOf(0, q) + 1;              // past the translated keyword
+            body = compressed ? await inflate(d.subarray(q)) : d.subarray(q);
+          }
+          return body ? parseJson(new TextDecoder().decode(body)) : null;
+        }
+      }
+      at += 12 + len;
+    }
+    return null;
+  }
+  function svgRecipe(text) {
+    try {
+      const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+      const el = doc.getElementsByTagNameNS(RECIPE_NS, 'recipe')[0];
+      if (el) return parseJson(el.textContent);
+    } catch (e) {}
+    const m = /<recipe\b[^>]*>([\s\S]*?)<\/recipe>/.exec(text);  // for files a strict parser rejects
+    return m ? parseJson(m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')) : null;
+  }
+  async function readRecipe(file) {
+    const b = new Uint8Array(await file.arrayBuffer());
+    if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return pngRecipe(b);
+    const text = new TextDecoder().decode(b);
+    return /<svg[\s>]/i.test(text) ? svgRecipe(text) : null;
+  }
+  function note(msg) {
+    const n = $('note'); n.textContent = msg;
+    clearTimeout(note.t); note.t = setTimeout(() => { n.textContent = ''; }, 2400);
+  }
+  async function openFile(file) {
+    if (!file) return;
+    let r = null;
+    try { r = await readRecipe(file); } catch (e) { r = null; }
+    if (r && applyRecipe(r)) { if (!about.hidden) closeAbout(); }
+    else note('no recipe in that file');
+  }
+  $('open').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', () => { const f = $('file').files[0]; $('file').value = ''; openFile(f); });
+  // drop a file anywhere
+  let dragDepth = 0;
+  const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); if (dragDepth++ === 0) $('drop').hidden = false; });
+  window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });
+  window.addEventListener('drop', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; $('drop').hidden = true;
+    openFile(e.dataTransfer.files[0]);
+  });
+  // a recipe in the link (#r=…), for when the tool is hosted; recipeLink() builds one for a future copy-link button
+  const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const recipeLink = () => location.href.split('#')[0] + '#r=' + b64url(utf8(JSON.stringify(makeRecipe())));
+  function hashRecipe() {
+    const m = /^#r=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
+    if (!m) return null;
+    try { return parseJson(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); }
+    catch (e) { return null; }
+  }
+
+  /* ---- tooltips, and switching off controls that can't change anything ----
+     Each control's tip sits on its whole block, so it shows over the label too. A control that's off says why instead. */
+  const TIP = {
+    weight: 'stroke thickness · a range, or one weight with even',
+    stress: 'where the weight goes · thick horizontals · mixed · thick verticals',
+    corners: 'share of corners that are rounded · none · all',
+    radius: 'how round the rounded corners are · a range, or one radius with even',
+    stretch: 'how far letter proportions drift · seven-segment · free',
+    density: 'how tightly letters pack · sparse · maze · touching',
+    shape: 'proportions of the whole piece · tall · square · strip',
+    grain: 'fine grid steps per letter square · coarse · fine',
+    colour: 'black on white · every hue · white on black',
+  };
+  const OFF = {
+    stress: 'off while every stroke has the same weight',
+    radius: 'off while corners is at none',
+  };
+  for (const k in TIP) $(k + '-ctl').title = TIP[k];
+  function setOff(k, off) {
+    const box = $(k + '-ctl');
+    box.title = off ? OFF[k] : TIP[k];
+    for (const el of box.querySelectorAll('input')) el.disabled = off;
+  }
+  function gate() {
+    setOff('stress', even() || $('wmin').value === $('wmax').value);
+    setOff('radius', +$('corners').value === 0);
+  }
+
+  /* ---- about: credits, what it is, the maps, how to use it, the rules ----
+     Specimens are drawn by the engine itself, in the current two colours. */
+  const about = $('about'), SVGNS = 'http://www.w3.org/2000/svg';
+  let aboutBuilt = false, aboutReturn = null;
+  function specSvg(t, box) {
+    const s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('viewBox', box.join(' ')); s.setAttribute('aria-hidden', 'true');
+    for (const gl of t.glyphs) {
+      const path = document.createElementNS(SVGNS, 'path');
+      path.setAttribute('d', gl.shapes.map(PT.piecePath).join(''));
+      s.appendChild(path);
+    }
+    return s;
+  }
+  // "what is an a": one map, many settings
+  function aSettings(seed) {
+    let x = seed >>> 0;
+    const r = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; };
+    const lo = 0.04 * Math.pow(12, r()), r0 = 0.1 + 0.6 * r();
+    return {
+      wMin: lo, wMax: Math.min(0.9, lo * (1 + 2 * r())), contrast: [-1, -0.6, 0, 0, 0.6, 1][Math.floor(r() * 6)],
+      rMin: r0, rMax: r0 + 0.8 * r(), corners: r() < 0.3 ? 0 : r(),
+      stretch: 0.2 + 0.5 * r(), density: 0.9, shape: 0.5, grain: 4,
+    };
+  }
+  function drawAs(seeds) {
+    const box = $('ab-as'); box.textContent = '';
+    for (const seed of seeds) {
+      // keep proportions recognisable: skip samples flatter or taller than about 2.6 : 1
+      let t = null, w = 0, h = 0;
+      for (let k = 0; k < 12; k++) {
+        const s = (seed + Math.imul(k, 7919)) >>> 0, c = PT.specimen('a', s, aSettings(s));
+        if (!c || !c.bb) continue;
+        t = c; w = c.bb.maxX - c.bb.minX; h = c.bb.maxY - c.bb.minY;
+        if (w / h > 0.38 && w / h < 2.6) break;
+      }
+      if (!t) continue;
+      const side = Math.max(w, h) * 1.12;
+      box.appendChild(specSvg(t, [t.bb.minX + w / 2 - side / 2, t.bb.minY + h / 2 - side / 2, side, side]));
+    }
+  }
+  // the maps: every distinct map once, at default proportions and one scale, labelled with the characters that use it
+  function drawMaps() {
+    const box = $('ab-maps'), list = [], byKey = new Map();
+    for (const ch of 'abcdefghijklmnopqrstuvwxyz0123456789') {
+      (PT.CHARS[ch] || []).forEach((key, j) => {
+        let e = byKey.get(key);
+        if (!e) { e = { key, prim: [], alt: [] }; byKey.set(key, e); list.push(e); }
+        (j === 0 ? e.prim : e.alt).push(ch);
+      });
+    }
+    const P = { wMin: 0.12, wMax: 0.12, contrast: 0, rMin: 0, rMax: 0, corners: 0, stretch: 0, density: 0.9, shape: 0.5, grain: 4 };
+    const S = PT.derive(P).S, px = 22 / S, pad = 0.1 * S;
+    for (const e of list) {
+      const t = PT.specimen(e.key, 1, P);
+      if (!t || !t.bb) continue;
+      const w = t.bb.maxX - t.bb.minX + 2 * pad, h = t.bb.maxY - t.bb.minY + 2 * pad;
+      const s = specSvg(t, [t.bb.minX - pad, t.bb.minY - pad, w, h]);
+      s.setAttribute('width', (w * px).toFixed(1)); s.setAttribute('height', (h * px).toFixed(1));
+      const fig = document.createElement('figure'), cap = document.createElement('figcaption');
+      cap.textContent = e.prim.join(' ') + (e.alt.length ? (e.prim.length ? ' · ' : '') + e.alt.map(c => c + ' alt').join(' ') : '');
+      fig.append(s, cap); box.appendChild(fig);
+    }
+  }
+  const A_SEEDS = [7, 19, 41, 83, 101, 163, 211, 307, 401, 521, 677, 809];
+  function openAbout() {
+    stopPlay(); cancelRec();
+    if (!aboutBuilt) { aboutBuilt = true; try { drawAs(A_SEEDS); drawMaps(); } catch (e) { /* the text still reads without specimens */ } }
+    aboutReturn = document.activeElement;
+    about.hidden = false; $('stage').inert = true; $('bar').inert = true;
+    $('about-close').focus({ preventScroll: true });
+  }
+  function closeAbout() {
+    about.hidden = true; $('stage').inert = false; $('bar').inert = false;
+    if (aboutReturn && aboutReturn.focus) aboutReturn.focus({ preventScroll: true });
+  }
+  $('about-btn').addEventListener('click', openAbout);
+  $('about-close').addEventListener('click', closeAbout);
+  $('ab-more').addEventListener('click', () => drawAs(Array.from({ length: 12 }, rnd32)));
+
+  /* ---- events ---- */
+  // in motion, ↻ rerolls only the selected keyframe
+  function reroll() { stopPlay(); cancelRec(); for (const it of items) it.seed = rnd32(); storeSelected(); schedule(); }
+  input.addEventListener('input', () => { stopPlay(); cancelRec(); if (motion.open) syncItemsKeeping(input.value); else syncItems(input.value); schedule(); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reroll(); } });
+  $('reroll').addEventListener('click', reroll);
+  $('colour').addEventListener('input', applyColour);
+  $('stress').addEventListener('change', () => { if (Math.abs(+$('stress').value) < 60) $('stress').value = 0; });
+  $('shape').addEventListener('change', () => { if (Math.abs(+$('shape').value - 500) < 25 && +$('shape').value !== 500) { $('shape').value = 500; schedule(); } });   // snaps to square
+  for (const id of ['wmin', 'wmax', 'stress', 'rmin', 'rmax', 'corners', 'stretch', 'density', 'shape', 'grain']) $(id).addEventListener('input', schedule);
+  for (const id of ['wmin', 'wmax', 'corners']) $(id).addEventListener('input', gate);
+  $('even').addEventListener('change', () => { $('dual').classList.toggle('even', even()); gate(); schedule(); });
+  $('reven').addEventListener('change', () => { $('rdual').classList.toggle('even', $('reven').checked); schedule(); });
+  document.addEventListener('keydown', e => {
+    if (!about.hidden) { if (e.key === 'Escape') closeAbout(); return; }
+    const t = e.target;
+    if (t === input || (t && t.tagName === 'INPUT') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key.length === 1) input.focus();
+  });
+
+  syncItems(input.value);
+  applyColour();
+  gate();
+  renderTimeline();
+  schedule();
+  input.focus({ preventScroll: true });
+  const end = input.value.length; input.setSelectionRange(end, end);
+  if (location.hash === '#about') openAbout();
+  else { const hr = hashRecipe(); if (hr) applyRecipe(hr); }
+})();
+</script>
+</body>
+</html>
